@@ -13,7 +13,7 @@ COPY --from=build /app/target/banking-1.0.0.jar app.jar
 COPY --from=build /app/target/classes/com/ibs/OracleProbe.class /app/probe/com/ibs/OracleProbe.class
 COPY --from=build /app/target/dependency/ojdbc11*.jar /app/probe/
 EXPOSE 8080
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update && apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=3 install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY oracle-relay.py /app/oracle-relay.py
 COPY start.sh /app/start.sh
 ENTRYPOINT ["/bin/sh","/app/start.sh"]
