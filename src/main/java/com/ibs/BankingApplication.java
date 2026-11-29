@@ -30,10 +30,11 @@ public class BankingApplication {
  }
  private final OracleAuthentication authentication;
  private final AccessHubClient accessHub;
+ private final BeneficiaryService beneficiaries;
  private final java.util.concurrent.Semaphore loginSlots = new java.util.concurrent.Semaphore(2);
  private long loginWindow = System.nanoTime();
  private int loginAttempts;
- public BankingApplication(OracleAuthentication authentication,AccessHubClient accessHub){this.authentication=authentication;this.accessHub=accessHub;}
+ public BankingApplication(OracleAuthentication authentication,AccessHubClient accessHub,BeneficiaryService beneficiaries){this.authentication=authentication;this.accessHub=accessHub;this.beneficiaries=beneficiaries;}
  private synchronized boolean allowLogin(){
    long now=System.nanoTime();
    if(now-loginWindow>=60_000_000_000L){loginWindow=now;loginAttempts=0;}
@@ -54,13 +55,13 @@ public class BankingApplication {
      session.setAttribute("accessHubId",identity.id());
      session.setAttribute("accessHubUsername",identity.username());
      
-     return Map.of("customer",customer.username(),"bankingMode","ORACLE_READ_ONLY");
+     return Map.of("customer",customer.username(),"bankingMode","ORACLE_BENEFICIARIES");
    }catch(java.sql.SQLException e){
      throw unavailable("LOGIN",e,response);
    }finally{loginSlots.release();}
  }
  @PostMapping("/logout") public Map<String,String> logout(HttpServletRequest r){check(r);HttpSession s=r.getSession(false);if(s!=null)s.invalidate();return Map.of("status","LOGGED_OUT");}
- @GetMapping("/accounts") public List<Map<String,Object>> accounts(HttpServletRequest r, HttpServletResponse response){
+ private long requireCustomer(HttpServletRequest r,HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
    HttpSession session=r.getSession(false);
    if(session==null || !(session.getAttribute("customerId") instanceof Long customerId) || !(session.getAttribute("accessHubId") instanceof Long hubId) || !(session.getAttribute("accessHubUsername") instanceof String hubName) || !(session.getAttribute("userId") instanceof Long oracleId))
@@ -70,6 +71,10 @@ public class BankingApplication {
      var mapped=authentication.mappedCustomer(hubId);
      if(mapped.isEmpty() || mapped.get().customerId()!=customerId || mapped.get().userId()!=oracleId){session.invalidate();throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Identity mapping changed");}
    }catch(java.sql.SQLException e){throw unavailable("IDENTITY",e,response);}
+   return customerId;
+ }
+ @GetMapping("/accounts") public List<Map<String,Object>> accounts(HttpServletRequest r, HttpServletResponse response){
+   long customerId=requireCustomer(r,response);
    String url=System.getenv("BANK_DB_URL"), user=System.getenv("BANK_DB_USER"), password=System.getenv("BANK_DB_PASSWORD");
    if(url==null||user==null||password==null||password.isBlank())
      throw unavailable("ACCOUNTS",new java.sql.SQLException("Missing configuration","08001"),response);
@@ -88,5 +93,37 @@ public class BankingApplication {
    }
    return rows;
  }
- @RequestMapping({"/beneficiaries","/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
+ private ResponseStatusException beneficiaryError(java.sql.SQLException e,HttpServletResponse response){
+   return switch(e.getErrorCode()){
+     case 20501 -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Customer unavailable");
+     case 20502 -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid beneficiary details");
+     case 20503,20504 -> new ResponseStatusException(HttpStatus.CONFLICT,"Duplicate beneficiary or invalid state");
+     case 20506,20507 -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Beneficiary unavailable");
+     default -> unavailable("BENEFICIARY",e,response);
+   };
+ }
+ @GetMapping("/beneficiaries")
+ public List<Map<String,Object>> listBeneficiaries(HttpServletRequest r,HttpServletResponse response){
+   long id=requireCustomer(r,response);
+   try{return beneficiaries.list(id);}catch(java.sql.SQLException e){throw beneficiaryError(e,response);}
+ }
+ @PostMapping(value="/beneficiaries",consumes="application/json")
+ public Map<String,Object> addBeneficiary(@RequestBody Map<String,String> body,HttpServletRequest r,HttpServletResponse response){
+   check(r);
+   if(!body.keySet().equals(Set.of("name","account","ifsc")))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid beneficiary input");
+   long id=requireCustomer(r,response);
+   try{return Map.of("beneficiaryId",beneficiaries.add(id,body.get("name"),body.get("account"),body.get("ifsc")),"status","PENDING");}
+   catch(java.sql.SQLException e){throw beneficiaryError(e,response);}
+ }
+ @PostMapping(value="/beneficiaries/{id}/verify",consumes="application/json")
+ public Map<String,String> verifyBeneficiary(@PathVariable long id,HttpServletRequest r,HttpServletResponse response){
+   check(r);long customer=requireCustomer(r,response);
+   try{return Map.of("status",beneficiaries.verify(customer,id));}catch(java.sql.SQLException e){throw beneficiaryError(e,response);}
+ }
+ @PostMapping(value="/beneficiaries/{id}/block",consumes="application/json")
+ public Map<String,String> blockBeneficiary(@PathVariable long id,HttpServletRequest r,HttpServletResponse response){
+   check(r);long customer=requireCustomer(r,response);
+   try{beneficiaries.block(customer,id);return Map.of("status","BLOCKED");}catch(java.sql.SQLException e){throw beneficiaryError(e,response);}
+ }
+ @RequestMapping({"/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
 }

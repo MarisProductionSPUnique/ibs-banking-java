@@ -20,6 +20,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
  int status=failed?500:res.getStatus();
  String raw=req.getServletPath();
  String path=java.util.Set.of("/api/login","/api/logout","/api/accounts","/api/beneficiaries","/api/transfer","/api/transactions","/api/health").contains(raw)?raw:"OTHER";
+ if(raw.matches("/api/beneficiaries/[0-9]+/(verify|block)"))path=raw.endsWith("/verify")?"/api/beneficiaries/{id}/verify":"/api/beneficiaries/{id}/block";
  long ms=(System.nanoTime()-start)/1000000;
  if(status>=500)log.error("requestId={} method={} path={} status={} durationMs={}",id,req.getMethod(),path,status,ms);
  else if(status>=400)log.warn("requestId={} method={} path={} status={} durationMs={}",id,req.getMethod(),path,status,ms);
