@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class RuntimeHealthController {
  private Long read(String path){try{return Long.parseLong(Files.readString(Path.of(path)).trim());}catch(Exception e){return null;}}
- @GetMapping("/runtime-health") public Map<String,Object> metrics(){
+ @GetMapping("/runtime-health") public Map<String,Object> metrics(jakarta.servlet.http.HttpServletRequest req){
+ if(!SupportPortalController.authorized(req,"SERVER_MONITOR"))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED);
  var os=ManagementFactory.getOperatingSystemMXBean();
  var mem=ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
  Map<String,Object> m=new LinkedHashMap<>();

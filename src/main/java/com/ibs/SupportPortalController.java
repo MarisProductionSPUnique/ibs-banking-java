@@ -8,13 +8,21 @@ import org.springframework.http.*;
 import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class SupportPortalController {
- static boolean authorized(HttpServletRequest req){var s=req.getSession(false);return s!=null&&s.getAttribute("supportUntil") instanceof Long until&&until>System.currentTimeMillis();}
- @PostMapping("/api/support/login") public Map<String,Boolean> login(@RequestHeader(value="X-Support-Key",required=false) String key,HttpServletRequest req){
- String secret=System.getenv("IBS_SUPPORT_KEY");
- if(secret==null||secret.isBlank()||key==null||!MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8),key.getBytes(StandardCharsets.UTF_8)))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
- var s=req.getSession(true);req.changeSessionId();s.setAttribute("supportUntil",System.currentTimeMillis()+1800000L);return Map.of("authenticated",true);
+ static boolean authorized(HttpServletRequest req){return authorized(req,"IBS_SUPPORT");}
+ static boolean authorized(HttpServletRequest req,String app){
+  var session=req.getSession(false);
+  if(session==null||!(session.getAttribute("supportUntil") instanceof Long until)||until<=System.currentTimeMillis()||!(session.getAttribute("supportUser") instanceof Long id)||!(session.getAttribute("supportRole") instanceof String role))return false;
+  return SupportHubClient.allowed(app,role,id);
  }
- @PostMapping("/api/support/logout") public Map<String,Boolean> logout(HttpServletRequest req){var s=req.getSession(false);if(s!=null)s.removeAttribute("supportUntil");return Map.of("authenticated",false);}
+ public record Login(String username,String password,String role){}
+ @PostMapping(value="/api/support/login",consumes="application/json") public Map<String,Boolean> login(@RequestBody Login input,HttpServletRequest req){
+  if(input.role()==null||!SupportHubClient.ROLES.contains(input.role()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+  long id=SupportHubClient.login("IBS_SUPPORT",input.role(),input.username(),input.password());
+  var session=req.getSession(true);req.changeSessionId();
+  session.setAttribute("supportUser",id);session.setAttribute("supportRole",input.role());session.setAttribute("supportUntil",System.currentTimeMillis()+1800000L);
+  return Map.of("authenticated",true);
+ }
+ @PostMapping("/api/support/logout") public Map<String,Boolean> logout(HttpServletRequest req){var session=req.getSession(false);if(session!=null)for(String name:List.of("supportUntil","supportUser","supportRole"))session.removeAttribute(name);return Map.of("authenticated",false);}
  @GetMapping(value="/support-dashboard",produces="text/html") public ResponseEntity<String> dashboard(HttpServletRequest req){
  if(!authorized(req))return ResponseEntity.status(302).header("Location","/support-login.html").build();
  return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body("""
