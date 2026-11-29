@@ -35,16 +35,16 @@ public class SupportLogController {
  while(events.size()>500)events.removeLast();
  }
  private Instant parseTime(String value){try{return value.isBlank()?null:Instant.parse(value);}catch(java.time.format.DateTimeParseException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Use ISO-8601 UTC timestamps");}}
- @GetMapping("/logs") public List<Map<String,Object>> logs(jakarta.servlet.http.HttpServletRequest req,@RequestHeader(value="X-Support-Key",required=false) String key,@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="") String level,@RequestParam(defaultValue="") String status,@RequestParam(defaultValue="") String from,@RequestParam(defaultValue="") String to){
+ @GetMapping("/logs") public List<Map<String,Object>> logs(jakarta.servlet.http.HttpServletRequest req,@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="") String level,@RequestParam(defaultValue="") String status,@RequestParam(defaultValue="") String from,@RequestParam(defaultValue="") String to){
  if(!SupportPortalController.authorized(req,"IBS_SPLUNK"))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
  Instant start=parseTime(from),end=parseTime(to);
  if(start!=null&&end!=null&&start.isAfter(end))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid time range");
  synchronized(SupportLogController.class){return events.stream().filter(e->{Instant t=Instant.parse(e.get("time").toString());return (start==null||!t.isBefore(start))&&(end==null||!t.isAfter(end));}).filter(e->level.isBlank()||level.equals(e.get("level"))).filter(e->status.isBlank()||status.equals(e.get("status").toString())).filter(e->q.isBlank()||e.toString().toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT))).toList();}
  }
  @GetMapping(value="/logs/download",produces="text/plain")
- public org.springframework.http.ResponseEntity<String> download(jakarta.servlet.http.HttpServletRequest req,@RequestHeader(value="X-Support-Key",required=false) String key,@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="") String level,@RequestParam(defaultValue="") String status,@RequestParam(defaultValue="") String from,@RequestParam(defaultValue="") String to){
+ public org.springframework.http.ResponseEntity<String> download(jakarta.servlet.http.HttpServletRequest req,@RequestParam(defaultValue="") String q,@RequestParam(defaultValue="") String level,@RequestParam(defaultValue="") String status,@RequestParam(defaultValue="") String from,@RequestParam(defaultValue="") String to){
   StringBuilder body=new StringBuilder();
-  for(var e:logs(req,key,q,level,status,from,to)){
+  for(var e:logs(req,q,level,status,from,to)){
    body.append(e.get("time")).append(" ").append(e.get("level")).append(" requestId=").append(e.get("requestId")).append(" method=").append(e.get("method")).append(" path=").append(e.get("path")).append(" status=").append(e.get("status")).append(" durationMs=").append(e.get("durationMs")).append("\n");
   }
   return org.springframework.http.ResponseEntity.ok().header("Content-Disposition","attachment; filename=ibs-application.log").header("Cache-Control","no-store").body(body.toString());
