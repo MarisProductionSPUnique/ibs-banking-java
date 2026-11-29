@@ -29,10 +29,11 @@ public class BankingApplication {
    return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Database temporarily unavailable");
  }
  private final OracleAuthentication authentication;
+ private final AccessHubClient accessHub;
  private final java.util.concurrent.Semaphore loginSlots = new java.util.concurrent.Semaphore(2);
  private long loginWindow = System.nanoTime();
  private int loginAttempts;
- public BankingApplication(OracleAuthentication authentication){this.authentication=authentication;}
+ public BankingApplication(OracleAuthentication authentication,AccessHubClient accessHub){this.authentication=authentication;this.accessHub=accessHub;}
  private synchronized boolean allowLogin(){
    long now=System.nanoTime();
    if(now-loginWindow>=60_000_000_000L){loginWindow=now;loginAttempts=0;}
@@ -42,13 +43,16 @@ public class BankingApplication {
    check(r);
    if(!allowLogin() || !loginSlots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try again later");
    try{
-     var customer=authentication.authenticate(b.get("username"),b.get("password"))
-       .orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid credentials"));
+     var identity=accessHub.login(b.get("username"),b.get("password"));
+     var customer=authentication.mappedCustomer(identity.id())
+       .orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN,"No active customer mapping"));
      HttpSession old=r.getSession(false);if(old!=null)old.invalidate();
      HttpSession session=r.getSession(true);
      session.setMaxInactiveInterval(900);
      session.setAttribute("customerId",customer.customerId());
      session.setAttribute("userId",customer.userId());
+     session.setAttribute("accessHubId",identity.id());
+     session.setAttribute("accessHubUsername",identity.username());
      
      return Map.of("customer",customer.username(),"bankingMode","ORACLE_READ_ONLY");
    }catch(java.sql.SQLException e){
@@ -59,8 +63,13 @@ public class BankingApplication {
  @GetMapping("/accounts") public List<Map<String,Object>> accounts(HttpServletRequest r, HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
    HttpSession session=r.getSession(false);
-   if(session==null || !(session.getAttribute("customerId") instanceof Long customerId))
+   if(session==null || !(session.getAttribute("customerId") instanceof Long customerId) || !(session.getAttribute("accessHubId") instanceof Long hubId) || !(session.getAttribute("accessHubUsername") instanceof String hubName) || !(session.getAttribute("userId") instanceof Long oracleId))
      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Login required");
+   if(!accessHub.allowed(new AccessHubClient.Identity(hubId,hubName))){session.invalidate();throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Access no longer active");}
+   try {
+     var mapped=authentication.mappedCustomer(hubId);
+     if(mapped.isEmpty() || mapped.get().customerId()!=customerId || mapped.get().userId()!=oracleId){session.invalidate();throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Identity mapping changed");}
+   }catch(java.sql.SQLException e){throw unavailable("IDENTITY",e,response);}
    String url=System.getenv("BANK_DB_URL"), user=System.getenv("BANK_DB_USER"), password=System.getenv("BANK_DB_PASSWORD");
    if(url==null||user==null||password==null||password.isBlank())
      throw unavailable("ACCOUNTS",new java.sql.SQLException("Missing configuration","08001"),response);
