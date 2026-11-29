@@ -16,6 +16,6 @@ fi
 python3 /app/oracle-relay.py &
 unset TS_AUTHKEY
 (sleep 5; for check in AUTH BANK ACCESSHUB; do
-  timeout 40 java -cp '/app/probe:/app/probe/*' com.ibs.OracleProbe "$check" || echo "IBS dependency probe $check status=PROCESS_FAILED_OR_TIMEOUT"
+  timeout 100 java -cp '/app/probe:/app/probe/*' com.ibs.OracleProbe "$check" || echo "IBS dependency probe $check status=PROCESS_FAILED_OR_TIMEOUT"
 done) &
 exec java -jar /app/app.jar

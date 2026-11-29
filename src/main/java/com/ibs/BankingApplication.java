@@ -75,7 +75,7 @@ public class BankingApplication {
      throw unavailable("ACCOUNTS",new java.sql.SQLException("Missing configuration","08001"),response);
    java.util.Properties props=new java.util.Properties();
    props.setProperty("user",user);props.setProperty("password",password);
-   props.setProperty("oracle.net.CONNECT_TIMEOUT","5000");props.setProperty("oracle.jdbc.ReadTimeout","10000");
+   props.setProperty("oracle.net.CONNECT_TIMEOUT","15000");props.setProperty("oracle.jdbc.ReadTimeout","30000");
    String sql="SELECT customer_number, full_name, account_number, type_name, branch_name, ifsc_code, currency_code, available_balance, account_status, opened_at FROM IBS_APP.V_IBS_CUSTOMER_ACCOUNT WHERE customer_id = ?";
    List<Map<String,Object>> rows=new ArrayList<>();
    try(var conn=java.sql.DriverManager.getConnection(url,props);var stmt=conn.prepareStatement(sql)){
