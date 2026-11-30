@@ -31,10 +31,12 @@ public class BankingApplication {
  private final OracleAuthentication authentication;
  private final AccessHubClient accessHub;
  private final BeneficiaryService beneficiaries;
+ private final FundTransferService transfers;
+ private final java.util.concurrent.Semaphore transferSlots=new java.util.concurrent.Semaphore(2);
  private final java.util.concurrent.Semaphore loginSlots = new java.util.concurrent.Semaphore(2);
  private long loginWindow = System.nanoTime();
  private int loginAttempts;
- public BankingApplication(OracleAuthentication authentication,AccessHubClient accessHub,BeneficiaryService beneficiaries){this.authentication=authentication;this.accessHub=accessHub;this.beneficiaries=beneficiaries;}
+ public BankingApplication(OracleAuthentication authentication,AccessHubClient accessHub,BeneficiaryService beneficiaries,FundTransferService transfers){this.authentication=authentication;this.accessHub=accessHub;this.beneficiaries=beneficiaries;this.transfers=transfers;}
  private synchronized boolean allowLogin(){
    long now=System.nanoTime();
    if(now-loginWindow>=60_000_000_000L){loginWindow=now;loginAttempts=0;}
@@ -125,5 +127,26 @@ public class BankingApplication {
    check(r);long customer=requireCustomer(r,response);
    try{beneficiaries.block(customer,id);return Map.of("status","BLOCKED");}catch(java.sql.SQLException e){throw beneficiaryError(e,response);}
  }
- @RequestMapping({"/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
+ @PostMapping(value="/transfer",consumes="application/json")
+ public Map<String,Object> transfer(@RequestBody Map<String,String> body,HttpServletRequest r,HttpServletResponse response){
+   check(r);
+   if(!body.keySet().equals(Set.of("sourceAccount","beneficiaryId","amount","requestKey")))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid transfer fields");
+   String source=body.get("sourceAccount"),key=body.get("requestKey"),raw=body.get("amount"),id=body.get("beneficiaryId");
+   if(source==null||source.isBlank()||source.length()>24||key==null||!key.matches("[0-9a-fA-F]{32}")||raw==null||!raw.matches("[0-9]{1,16}(\\.[0-9]{1,2})?")||id==null||!id.matches("[1-9][0-9]{0,11}"))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid transfer input");
+   BigDecimal amount=new BigDecimal(raw);
+   if(amount.signum()<=0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid amount");
+   if(!transferSlots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Transfer service busy");
+   try{
+     long customer=requireCustomer(r,response);
+     return transfers.transfer(customer,source,Long.parseLong(id),amount,key);
+   }catch(java.sql.SQLException e){
+     int code=e.getErrorCode();
+     if(code==20601)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid transfer input");
+     if(code==20602)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Customer unavailable");
+     if(code==20610)throw new ResponseStatusException(HttpStatus.CONFLICT,"Account, beneficiary or configuration unavailable");
+     if(Set.of(20603,20604,20605,20606,20607,20608,20301,20302,20303,20304,20305).contains(code))throw new ResponseStatusException(HttpStatus.CONFLICT,"Transfer rejected or request conflict");
+     throw unavailable("TRANSFER",e,response);
+   }finally{transferSlots.release();}
+ }
+ @RequestMapping("/transactions") public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
 }

@@ -1,9 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IBS Banking</title><style>*{box-sizing:border-box}body{margin:0;background:#edf3fa;color:#17314e;font:16px system-ui}header{background:#12345a;color:white;padding:22px}main{max-width:900px;margin:auto;padding:16px}section{background:white;padding:20px;border-radius:12px;margin:14px 0}input,select,button{font:inherit;padding:10px;margin:5px;border:1px solid #aab9ca;border-radius:6px;max-width:100%}button{background:#1559a2;color:white;cursor:pointer}label{display:block}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd;overflow-wrap:anywhere}#message{white-space:pre-wrap} [hidden]{display:none!important}body{background:#eef3f8}header{padding:24px max(20px,calc((100% - 1000px)/2));background:linear-gradient(120deg,#102d50,#185c87)}header h1{margin:0 0 6px}main{max-width:1000px}section{box-shadow:0 3px 14px #17314e0c}#login{max-width:460px;margin:36px auto}#login input{display:block;width:100%;margin:6px 0 16px}#login button{width:100%;margin:0}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.toolbar h2{flex:1;min-width:220px}.mode{font-size:13px;color:#42627c}.account-card{border:1px solid #d5e1ec;padding:0;overflow:hidden}.balance-panel{background:#123c65;color:white;padding:22px}.balance-panel h2{font-size:clamp(26px,5vw,36px);margin:8px 0}.balance-panel h3{font-size:16px;margin:0;overflow-wrap:anywhere}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;padding:20px}.details dt{font-size:13px;color:#526b80}.details dd{margin:5px 0 0;font-weight:600;overflow-wrap:anywhere}.services{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.services div{background:#f3f6fa;border:1px solid #dbe4ed;border-radius:8px;padding:14px}.services small{display:block;margin-top:6px;color:#526b80}button:disabled{opacity:.6;cursor:not-allowed}#message:not(:empty){padding:12px;background:white;border-radius:8px}button:focus-visible,input:focus-visible{outline:3px solid #4295d2;outline-offset:2px}</style></head><body><header><h1>IBS Banking</h1>Integrated Banking System · Demo only</header><main><p id="message" role="status"></p><section id="login"><h2>Customer login</h2><p>Use your AccessHub username and password. Approved and provisioned CUSTOMER access is required.</p><form id="loginForm"><label>Username <input name="username" maxlength="40" required autocomplete="username"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><button>Login</button></form><p>Don’t have application access? <a href="https://accesshub-povv.onrender.com/" target="_blank" rel="noopener noreferrer">Request access in AccessHub</a></p></section><div id="dashboard" hidden><section><div class="toolbar"><h2 id="welcome">Customer dashboard</h2><button id="reload">Refresh accounts</button><button id="logout">Logout</button></div><p class="mode">Oracle XE · Accounts and beneficiaries · Training environment</p><div id="accounts" aria-live="polite"></div></section><section><h2>Banking services</h2><div class="services"><div><strong>Beneficiaries</strong><small>Manage internal IBS payees below</small></div><div><strong>Fund transfer</strong><small>Coming soon</small></div><div><strong>Transaction history</strong><small>Coming soon</small></div></div><p class="mode">Fund transfer and transaction history remain disabled.</p></section><section id="beneficiaryPanel"><h2>Beneficiary management</h2><p>Internal fictional IBS accounts only. Verification matches account number and IFSC; it is not external bank verification.</p><button id="loadBeneficiaries">Load / refresh beneficiaries</button><form id="beneficiaryForm"><label>Name <input name="name" maxlength="100" required></label><label>Account number <input name="account" maxlength="24" required></label><label>IFSC <input name="ifsc" maxlength="11" minlength="11" required></label><button>Add beneficiary</button></form><p id="beneficiaryMessage" role="status"></p><div id="beneficiaryRows" style="overflow:auto"></div></section></div><small>Training data only. Account information is read from Oracle XE.</small></main><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IBS Banking</title><style>*{box-sizing:border-box}body{margin:0;background:#edf3fa;color:#17314e;font:16px system-ui}header{background:#12345a;color:white;padding:22px}main{max-width:900px;margin:auto;padding:16px}section{background:white;padding:20px;border-radius:12px;margin:14px 0}input,select,button{font:inherit;padding:10px;margin:5px;border:1px solid #aab9ca;border-radius:6px;max-width:100%}button{background:#1559a2;color:white;cursor:pointer}label{display:block}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd;overflow-wrap:anywhere}#message{white-space:pre-wrap} [hidden]{display:none!important}body{background:#eef3f8}header{padding:24px max(20px,calc((100% - 1000px)/2));background:linear-gradient(120deg,#102d50,#185c87)}header h1{margin:0 0 6px}main{max-width:1000px}section{box-shadow:0 3px 14px #17314e0c}#login{max-width:460px;margin:36px auto}#login input{display:block;width:100%;margin:6px 0 16px}#login button{width:100%;margin:0}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.toolbar h2{flex:1;min-width:220px}.mode{font-size:13px;color:#42627c}.account-card{border:1px solid #d5e1ec;padding:0;overflow:hidden}.balance-panel{background:#123c65;color:white;padding:22px}.balance-panel h2{font-size:clamp(26px,5vw,36px);margin:8px 0}.balance-panel h3{font-size:16px;margin:0;overflow-wrap:anywhere}.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;padding:20px}.details dt{font-size:13px;color:#526b80}.details dd{margin:5px 0 0;font-weight:600;overflow-wrap:anywhere}.services{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.services div{background:#f3f6fa;border:1px solid #dbe4ed;border-radius:8px;padding:14px}.services small{display:block;margin-top:6px;color:#526b80}button:disabled{opacity:.6;cursor:not-allowed}#message:not(:empty){padding:12px;background:white;border-radius:8px}button:focus-visible,input:focus-visible{outline:3px solid #4295d2;outline-offset:2px}</style></head><body><header><h1>IBS Banking</h1>Integrated Banking System · Demo only</header><main><p id="message" role="status"></p><section id="login"><h2>Customer login</h2><p>Use your AccessHub username and password. Approved and provisioned CUSTOMER access is required.</p><form id="loginForm"><label>Username <input name="username" maxlength="40" required autocomplete="username"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><button>Login</button></form><p>Don’t have application access? <a href="https://accesshub-povv.onrender.com/" target="_blank" rel="noopener noreferrer">Request access in AccessHub</a></p></section><div id="dashboard" hidden><section><div class="toolbar"><h2 id="welcome">Customer dashboard</h2><button id="reload">Refresh accounts</button><button id="logout">Logout</button></div><p class="mode">Oracle XE · Accounts and beneficiaries · Training environment</p><div id="accounts" aria-live="polite"></div></section><section><h2>Banking services</h2><div class="services"><div><strong>Beneficiaries</strong><small>Manage internal IBS payees below</small></div><div><strong>Fund transfer</strong><small>Internal IBS transfers (training only)</small></div><div><strong>Transaction history</strong><small>Coming soon</small></div></div><p class="mode">Transaction history remains disabled.</p></section><section id="beneficiaryPanel"><h2>Beneficiary management</h2><p>Internal fictional IBS accounts only. Verification matches account number and IFSC; it is not external bank verification.</p><button id="loadBeneficiaries">Load / refresh beneficiaries</button><form id="beneficiaryForm"><label>Name <input name="name" maxlength="100" required></label><label>Account number <input name="account" maxlength="24" required></label><label>IFSC <input name="ifsc" maxlength="11" minlength="11" required></label><button>Add beneficiary</button></form><p id="beneficiaryMessage" role="status"></p><div id="beneficiaryRows" style="overflow:auto"></div></section><section id="transferPanel"><h2>Internal fund transfer</h2><p>Fictional training balances only. Load eligible accounts and active beneficiaries before submitting.</p><button id="transferLoad">Load transfer options</button><form id="transferForm"><label>Source account <select name="sourceAccount" required></select></label><label>Beneficiary <select name="beneficiaryId" required></select></label><label>Amount (INR) <input name="amount" inputmode="decimal" pattern="[0-9]{1,16}([.][0-9]{1,2})?" maxlength="19" required></label><button id="transferSubmit" disabled>Confirm transfer</button></form><p id="transferMessage" role="status"></p><button id="transferRetry" hidden>Reconcile using same request</button><p class="mode">If a result is uncertain, do not create a new transfer. Reconcile the original request or contact support with the request key.</p></section></div><small>Training data only. Account information is read from Oracle XE.</small></main><script>
 const el=id=>document.getElementById(id);
 function node(tag,value){const n=document.createElement(tag);n.textContent=value;return n}
-async function api(path,data){const r=await fetch('/api/'+path,{cache:'no-store',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-IBS-Client':'IBS-DEMO'},body:JSON.stringify(data)})});if(!r.ok){const e=Error(({401:'Invalid credentials or session expired',429:'Too many login attempts. Try again later.',403:'Access not active or customer mapping unavailable',400:'Invalid beneficiary details',404:'Beneficiary unavailable',409:'Duplicate beneficiary or invalid status',503:'AccessHub or Oracle service unavailable. Contact support.'})[r.status]||'HTTP '+r.status);e.status=r.status;throw e}return r.json()}
-let refreshVersion=0, beneficiaryVersion=0;
-function show(active){el('login').hidden=active;el('dashboard').hidden=!active;if(!active){refreshVersion++;beneficiaryVersion++;el('beneficiaryRows').replaceChildren();el('beneficiaryForm').reset();el('beneficiaryMessage').textContent='';el('accounts').replaceChildren();el('welcome').textContent='Customer dashboard'}}
+async function api(path,data){const r=await fetch('/api/'+path,{cache:'no-store',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-IBS-Client':'IBS-DEMO'},body:JSON.stringify(data)})});if(!r.ok){const e=Error(({401:'Invalid credentials or session expired',429:'Too many login attempts. Try again later.',403:'Access not active or customer mapping unavailable',400:'Invalid request details',404:'Beneficiary unavailable',409:'Request rejected or conflict',503:'AccessHub or Oracle service unavailable. Contact support.'})[r.status]||'HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+let refreshVersion=0, beneficiaryVersion=0, transferVersion=0;
+let transferBusy=false, pendingTransfer=null, currentCustomer=null;
+const transferStorage='ibs.pendingTransfer.v1';
+function show(active){el('login').hidden=active;el('dashboard').hidden=!active;if(!active){currentCustomer=null;transferVersion++;pendingTransfer=null;el('transferForm').reset();el('transferForm').querySelectorAll('select').forEach(s=>s.replaceChildren());el('transferSubmit').disabled=true;el('transferRetry').hidden=true;el('transferMessage').textContent='';refreshVersion++;beneficiaryVersion++;el('beneficiaryRows').replaceChildren();el('beneficiaryForm').reset();el('beneficiaryMessage').textContent='';el('accounts').replaceChildren();el('welcome').textContent='Customer dashboard'}}
 async function refresh(){
  const version=++refreshVersion;
  let accounts;
@@ -17,6 +19,7 @@ async function refresh(){
  card.append(panel,details);
  cards.push(card);
  }
+ currentCustomer=accounts.length?accounts[0].customerNumber:null;
  show(true);
  el('welcome').textContent=accounts.length?'Welcome, '+accounts[0].customerName:'Customer dashboard';
  el('accounts').replaceChildren(...(cards.length?cards:[node('p','No eligible accounts')]));
@@ -55,5 +58,80 @@ async function beneficiaryAction(action){
 }
 el('loadBeneficiaries').onclick=()=>beneficiaryAction();
 el('beneficiaryForm').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));beneficiaryAction(async()=>{const result=await api('beneficiaries',values);if(!el('dashboard').hidden)e.target.reset();return result;});};
+function transferControls(busy){
+ const f=el('transferForm');
+ f.querySelectorAll('input,select').forEach(x=>x.disabled=busy||!!pendingTransfer);
+ el('transferLoad').disabled=busy||!!pendingTransfer;
+ el('transferSubmit').disabled=busy||!!pendingTransfer||!f.elements.sourceAccount.value||!f.elements.beneficiaryId.value;
+ el('transferRetry').hidden=!pendingTransfer;
+ el('transferRetry').disabled=busy;
+}
+function restorePending(){
+ const raw=sessionStorage.getItem(transferStorage);
+ if(raw){
+   // Do not reveal a prior customer's account details after logout.
+   const saved=JSON.parse(raw);
+   if(!saved||!saved.payload||typeof saved.payload.requestKey!=='string')throw Error('Unresolved request; contact support.');
+   if(!currentCustomer||saved.customer!==currentCustomer){el('transferSubmit').disabled=true;throw Error('An unresolved request belongs to another customer. Sign in as the original customer to reconcile.');}
+   el('transferMessage').textContent='Unresolved request '+saved.payload.requestKey+'. Reconcile before a new transfer.';
+   pendingTransfer=saved.payload;
+ }
+}
+async function loadTransfer(){
+ if(transferBusy)return;
+ const version=++transferVersion;
+ transferBusy=true;
+ try{
+   restorePending();transferControls(true);
+   if(pendingTransfer)return;
+   const accounts=await api('accounts'), beneficiaries=await api('beneficiaries');
+   if(version!==transferVersion)return;
+   const f=el('transferForm');
+   for(const [select,rows] of [[f.elements.sourceAccount,accounts.filter(x=>x.status==='ACTIVE'&&x.currency==='INR').map(x=>[x.account,x.account+' (INR)'])],[f.elements.beneficiaryId,beneficiaries.filter(x=>x.status==='ACTIVE').map(x=>[String(x.id),x.name+' — '+x.account])]]){
+     select.replaceChildren(new Option('Select',''),...rows.map(([value,label])=>new Option(label,value)));
+   }
+   el('transferMessage').textContent='Choose source and beneficiary.';
+ }catch(e){if(version===transferVersion){if([401,403].includes(e.status))fail(e);else el('transferMessage').textContent=e.message;}}
+ finally{transferBusy=false;transferControls(false);}
+}
+async function sendTransfer(payload){
+ if(transferBusy)return;
+ const isReplay=!!pendingTransfer;
+ transferBusy=true;const version=++transferVersion;
+ try{
+   // Persist before sending so a refresh never silently creates a new key.
+   if(!currentCustomer)throw Error('Refresh authenticated accounts first');
+   sessionStorage.setItem(transferStorage,JSON.stringify({customer:currentCustomer,payload}));
+   pendingTransfer=payload;transferControls(true);
+   const result=await api('transfer',payload);
+   if(result.status!=='SUCCESS'||!result.reference)throw Error('Unconfirmed transfer result');
+   sessionStorage.removeItem(transferStorage);
+   if(version!==transferVersion)return;
+   pendingTransfer=null;
+   el('transferMessage').textContent='Transfer successful. Reference: '+result.reference;
+   el('transferForm').elements.amount.value='';
+   try{await refresh();}catch(e){if(version===transferVersion)el('transferMessage').textContent+=' — balance refresh unavailable.';}
+ }catch(e){
+   if(version!==transferVersion)return;
+   if(!isReplay&&[400,409].includes(e.status)){sessionStorage.removeItem(transferStorage);pendingTransfer=null;el('transferMessage').textContent='Transfer rejected: '+e.message;return;}
+   // Even a later rejection cannot prove that an earlier timed-out request did not commit.
+   el('transferMessage').textContent='Transfer not confirmed: '+e.message+'. Request key: '+payload.requestKey+'. Do not submit a new transfer until reconciled.';
+ }finally{transferBusy=false;transferControls(false);}
+}
+el('transferLoad').onclick=loadTransfer;
+el('transferForm').onchange=()=>transferControls(transferBusy);
+el('transferForm').onsubmit=e=>{
+ e.preventDefault();
+ if(transferBusy||pendingTransfer)return;
+ try{
+   restorePending();
+   if(pendingTransfer){transferControls(false);return;}
+   const values=Object.fromEntries(new FormData(e.target));
+   if(!confirm('Transfer INR '+values.amount+' to the selected beneficiary?'))return;
+   values.requestKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   sendTransfer(values);
+ }catch(e){el('transferMessage').textContent=e.message;}
+};
+el('transferRetry').onclick=()=>{if(pendingTransfer&&confirm('Reconcile the original transfer using the same request key? This may execute it if not previously posted.'))sendTransfer(pendingTransfer);};
 refresh().catch(e=>{show(false);if(e.status!==401)fail(e)});
 </script></body></html>
