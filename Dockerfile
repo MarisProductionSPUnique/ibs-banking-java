@@ -6,7 +6,9 @@ RUN printf '%s\n' '<settings><mirrors><mirror><id>google-central</id><mirrorOf>c
 RUN mvn -s /tmp/maven-settings.xml -B package -DskipTests dependency:copy-dependencies -DincludeArtifactIds=ojdbc11
 FROM tailscale/tailscale:v1.104.7 AS tailscale
 FROM eclipse-temurin:17-jre-jammy AS java_runtime
-RUN cp -L "$JAVA_HOME/lib/security/cacerts" /tmp/ibs-cacerts
+COPY certs/supabase-root-2021.crt /tmp/supabase-root-2021.crt
+RUN cp -L "$JAVA_HOME/lib/security/cacerts" /tmp/ibs-cacerts \
+ && keytool -importcert -keystore /tmp/ibs-cacerts -storepass changeit -noprompt -alias supabase-root-2021 -file /tmp/supabase-root-2021.crt
 FROM python:3.12-bookworm
 ENV JAVA_HOME=/opt/java/openjdk
 ENV PATH="/opt/java/openjdk/bin:${PATH}"
