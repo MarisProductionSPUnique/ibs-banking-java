@@ -258,6 +258,30 @@ public class BankingApplication {
    return result;
  }
 
+ @GetMapping(value="/statement",produces="application/json")
+ public String statement(@RequestParam String account,@RequestParam java.time.LocalDate from,
+     @RequestParam java.time.LocalDate to,HttpServletRequest request,HttpServletResponse response){
+   response.setHeader("Cache-Control","no-store");
+   long hubId=requireSupabaseCustomer(request);
+   try(var connection=openSupabaseConnection();
+       var query=connection.prepareStatement("select ibs_app.get_accesshub_statement(?,?,?,?)")){
+     query.setLong(1,hubId);
+     query.setString(2,account);
+     query.setObject(3,from);
+     query.setObject(4,to);
+     query.setQueryTimeout(10);
+     try(var rows=query.executeQuery()){
+       if(rows.next())return rows.getString(1);
+       throw new java.sql.SQLException("Missing statement");
+     }
+   }catch(java.sql.SQLException error){
+     if("22023".equals(error.getSQLState()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid statement date range");
+     if("42501".equals(error.getSQLState()))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account unavailable");
+     LOG.warn("event=SUPABASE_STATEMENT_FAILED SQLState={}",error.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Statement temporarily unavailable");
+   }
+ }
+
  public record TransferInput(String account,Long beneficiaryId,BigDecimal amount,String requestKey){}
  @PostMapping("/transfer")
  public Map<String,Object> transfer(@RequestBody TransferInput input,HttpServletRequest request){

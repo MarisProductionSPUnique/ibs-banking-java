@@ -25,7 +25,7 @@
 .bank-content .services>div{background:transparent;border:0;padding:0}
 .bank-content .services [role=status]{overflow-wrap:anywhere}
 @media(max-width:700px){#dashboard{grid-template-columns:minmax(0,1fr);gap:.75rem}.bank-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}.toolbar h2{min-width:0;flex-basis:100%}}
-</style></head><body><header><h1>IBS Banking</h1>Integrated Banking System · Demo only</header><main><p id="message" role="status"></p><section id="login"><h2>Customer login</h2><p>Use your AccessHub username and password. Approved and provisioned CUSTOMER access is required.</p><form id="loginForm"><label>Username <input name="username" maxlength="40" required autocomplete="username"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><label>Database <select name="database"><option value="oracle">Oracle</option><option value="supabase" selected>Supabase</option></select></label><button>Login</button></form><p>Don’t have application access? <a href="https://accesshub-povv.onrender.com/" target="_blank" rel="noopener noreferrer">Request access in AccessHub</a></p></section><div id="dashboard" hidden><nav class="bank-nav" aria-label="Banking functions"><a href="#bank-accounts" aria-current="location">Accounts</a><a href="#bank-beneficiaries">Beneficiaries</a><a href="#bank-transfer">Fund Transfer</a><a href="#bank-history">Transaction History</a><button id="logout" type="button">Logout</button></nav><div class="bank-content"><section id="bank-accounts"><div class="toolbar"><h2 id="welcome">Customer dashboard</h2><button id="reload">Refresh accounts</button></div><p class="mode">Read-only banking · Training environment</p><div id="accounts" aria-live="polite"></div></section><section id="bank-services" hidden><div class="services"><div id="bank-beneficiaries" hidden><h2>Beneficiaries</h2><button type="button" id="loadBeneficiaries">View saved beneficiaries</button><form id="addBeneficiary" aria-describedby="beneficiaryRules"><p id="beneficiaryRules">Enter a name and an active internal IBS account belonging to another customer, with its matching 11-character IFSC. For this training test, use <strong>IBS-TRAIN-0005</strong> and <strong>TEST0000001</strong>.</p><label>Beneficiary name <input name="name" required maxlength="100"></label><label>Internal account number <input name="account" required maxlength="24"></label><label>IFSC <input name="ifsc" required minlength="11" maxlength="11"></label><button>Add beneficiary</button></form><p id="addBeneficiaryStatus" role="status"></p><p id="beneficiaryMessage" role="status"></p><ul id="beneficiaryList"></ul></div><div id="bank-transfer" hidden><h2>Fund transfer</h2><form id="transferForm"><label>From account <select name="account" required></select></label><label>Active beneficiary <select name="beneficiaryId" required></select></label><label>Amount (INR) <input name="amount" type="number" min="0.01" step="0.01" required></label><button disabled>Submit training transfer</button></form><p id="transferStatus" role="status"></p></div><div id="bank-history" hidden><h2>Transaction history</h2><label>Account <select id="historyAccount"></select></label><button type="button" id="historyLoad">View transactions</button><p id="historyStatus" role="status"></p><ul id="historyRows"></ul></div></div></section></div></div><small>Training data only.</small></main><script>
+</style></head><body><header><h1>IBS Banking</h1>Integrated Banking System · Demo only</header><main><p id="message" role="status"></p><section id="login"><h2>Customer login</h2><p>Use your AccessHub username and password. Approved and provisioned CUSTOMER access is required.</p><form id="loginForm"><label>Username <input name="username" maxlength="40" required autocomplete="username"></label><label>Password <input name="password" type="password" required autocomplete="current-password"></label><label>Database <select name="database"><option value="oracle">Oracle</option><option value="supabase" selected>Supabase</option></select></label><button>Login</button></form><p>Don’t have application access? <a href="https://accesshub-povv.onrender.com/" target="_blank" rel="noopener noreferrer">Request access in AccessHub</a></p></section><div id="dashboard" hidden><nav class="bank-nav" aria-label="Banking functions"><a href="#bank-accounts" aria-current="location">Accounts</a><a href="#bank-beneficiaries">Beneficiaries</a><a href="#bank-transfer">Fund Transfer</a><a href="#bank-history">Transaction History</a><a href="#bank-statements">Account Statements</a><button id="logout" type="button">Logout</button></nav><div class="bank-content"><section id="bank-accounts"><div class="toolbar"><h2 id="welcome">Customer dashboard</h2><button id="reload">Refresh accounts</button></div><p class="mode">Read-only banking · Training environment</p><div id="accounts" aria-live="polite"></div></section><section id="bank-services" hidden><div class="services"><div id="bank-beneficiaries" hidden><h2>Beneficiaries</h2><button type="button" id="loadBeneficiaries">View saved beneficiaries</button><form id="addBeneficiary" aria-describedby="beneficiaryRules"><p id="beneficiaryRules">Enter a name and an active internal IBS account belonging to another customer, with its matching 11-character IFSC. For this training test, use <strong>IBS-TRAIN-0005</strong> and <strong>TEST0000001</strong>.</p><label>Beneficiary name <input name="name" required maxlength="100"></label><label>Internal account number <input name="account" required maxlength="24"></label><label>IFSC <input name="ifsc" required minlength="11" maxlength="11"></label><button>Add beneficiary</button></form><p id="addBeneficiaryStatus" role="status"></p><p id="beneficiaryMessage" role="status"></p><ul id="beneficiaryList"></ul></div><div id="bank-transfer" hidden><h2>Fund transfer</h2><form id="transferForm"><label>From account <select name="account" required></select></label><label>Active beneficiary <select name="beneficiaryId" required></select></label><label>Amount (INR) <input name="amount" type="number" min="0.01" step="0.01" required></label><button disabled>Submit training transfer</button></form><p id="transferStatus" role="status"></p></div><div id="bank-history" hidden><h2>Transaction history</h2><label>Account <select id="historyAccount"></select></label><button type="button" id="historyLoad">View transactions</button><p id="historyStatus" role="status"></p><ul id="historyRows"></ul></div><div id="bank-statements" hidden><h2>Account statements</h2><form id="statementForm"><label>Account <select id="statementAccount" name="account" required></select></label><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label><button>View statement</button></form><p id="statementStatus" role="status"></p><ul id="statementRows"></ul><button type="button" id="downloadStatement" hidden>Download CSV</button></div></div></section></div></div><small>Training data only.</small></main><script>
 const el=id=>document.getElementById(id);
 function node(tag,value){const n=document.createElement(tag);n.textContent=value;return n}
 async function api(path,data){const r=await fetch('/api/'+path,{cache:'no-store',...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-IBS-Client':'IBS-DEMO'},body:JSON.stringify(data)})});if(!r.ok){const e=Error(({401:'Invalid credentials or session expired',429:'Too many login attempts. Try again later.',403:'Access not active or customer mapping unavailable',503:'AccessHub or Oracle service unavailable. Contact support.'})[r.status]||'HTTP '+r.status);e.status=r.status;throw e}return r.json()}
@@ -44,7 +44,7 @@ window.addEventListener('hashchange',showBankPanel);
 showBankPanel();
 let transferAttempt=null;
 const transferForm=el('transferForm');
-function show(active){el('login').hidden=active;el('dashboard').hidden=!active;if(!active){if(bankLinks.some(link=>link.hash===location.hash))history.replaceState(null,'',location.pathname+location.search);showBankPanel();refreshVersion++;transferAttempt=null;transferForm.reset();transferForm.querySelector('button').disabled=true;transferForm.elements.namedItem('beneficiaryId').replaceChildren();el('transferStatus').textContent='';el('historyAccount').replaceChildren();el('historyRows').replaceChildren();el('historyStatus').textContent='';el('beneficiaryList').replaceChildren();el('beneficiaryMessage').textContent='';el('addBeneficiary').reset();el('addBeneficiaryStatus').textContent='';el('accounts').replaceChildren();el('welcome').textContent='Customer dashboard'}}
+function show(active){el('login').hidden=active;el('dashboard').hidden=!active;if(!active){el('statementForm').reset();el('statementAccount').replaceChildren();clearStatement();if(bankLinks.some(link=>link.hash===location.hash))history.replaceState(null,'',location.pathname+location.search);showBankPanel();refreshVersion++;transferAttempt=null;transferForm.reset();transferForm.querySelector('button').disabled=true;transferForm.elements.namedItem('beneficiaryId').replaceChildren();el('transferStatus').textContent='';el('historyAccount').replaceChildren();el('historyRows').replaceChildren();el('historyStatus').textContent='';el('beneficiaryList').replaceChildren();el('beneficiaryMessage').textContent='';el('addBeneficiary').reset();el('addBeneficiaryStatus').textContent='';el('accounts').replaceChildren();el('welcome').textContent='Customer dashboard'}}
 async function refresh(){
  const version=++refreshVersion;
  let accounts;
@@ -52,6 +52,7 @@ async function refresh(){
  if(version!==refreshVersion)return false;
  const cards=[];
  el('historyAccount').replaceChildren(...accounts.map(x=>new Option(x.account,x.account)));
+ el('statementAccount').replaceChildren(...accounts.map(x=>new Option(x.account,x.account)));
  transferForm.elements.namedItem('account').replaceChildren(...accounts.filter(x=>x.status==='ACTIVE').map(x=>new Option(x.account,x.account)));
  for(const x of accounts){
  const card=node('section','');card.className='account-card';const panel=node('div','');panel.className='balance-panel';const details=node('dl','');details.className='details';
@@ -132,6 +133,53 @@ async function loadBeneficiaries(){
  } finally {button.disabled=false;}
 }
 el('loadBeneficiaries').onclick=loadBeneficiaries;
+let currentStatement=null;
+let statementVersion=0;
+function clearStatement(){
+ statementVersion++;
+ currentStatement=null;
+ el('statementRows').replaceChildren();
+ el('statementStatus').textContent='';
+ el('downloadStatement').hidden=true;
+}
+el('statementForm').onchange=clearStatement;
+el('statementForm').onsubmit=async event=>{
+ event.preventDefault();
+ clearStatement();
+ const version=statementVersion;
+ const form=event.currentTarget;
+ const query=new URLSearchParams(new FormData(form));
+ const button=form.querySelector('button');
+ button.disabled=true;
+ el('statementStatus').textContent='Loading…';
+ try{
+  const s=await api('statement?'+query);
+  if(version!==statementVersion)return;
+  currentStatement=s;
+  const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:s.currency});
+  el('statementStatus').textContent='Opening balance '+money.format(s.openingBalance)+' · Closing balance '+money.format(s.closingBalance)+' · Debits '+money.format(s.debits)+' · Credits '+money.format(s.credits);
+  el('statementRows').replaceChildren(...(s.transactions.length?s.transactions.map(t=>node('li',[t.date,t.reference,t.direction,money.format(t.amount)].join(' · '))):[node('li','No posted transactions for these dates.')]));
+  el('downloadStatement').hidden=false;
+ }catch(error){
+  if(version===statementVersion)el('statementStatus').textContent=({400:'Choose an ordered date range of up to 366 days ending today or earlier.',403:'Statements are available for your own Supabase accounts.',503:'Statement temporarily unavailable.'})[error.status]||error.message;
+ }finally{button.disabled=false;}
+};
+el('downloadStatement').onclick=()=>{
+ if(!currentStatement)return;
+ const s=currentStatement;
+ const rows=[['Account',s.account],['Period',s.from,s.to],['Currency',s.currency],['Opening balance',s.openingBalance],['Closing balance',s.closingBalance],['Debits',s.debits],['Credits',s.credits],[],['Date','Reference','Direction','Amount'],...s.transactions.map(t=>[t.date,t.reference,t.direction,t.amount])];
+ const cell=value=>{
+  let v=String(value??'');
+  if(typeof value==='string'&&/^[\s]*[=+@-]/.test(v))v="'"+v;
+  return '"'+v.replaceAll('"','""')+'"';
+ };
+ const url=URL.createObjectURL(new Blob([rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ const link=node('a','');
+ link.href=url;
+ link.download='IBS-statement-'+s.from+'-to-'+s.to+'.csv';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 el('historyAccount').onchange=()=>{el('historyRows').replaceChildren();el('historyStatus').textContent='';};
 el('historyLoad').onclick=async()=>{
  const account=el('historyAccount').value;
