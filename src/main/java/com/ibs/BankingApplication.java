@@ -41,7 +41,7 @@ public class BankingApplication {
  }
  @PostMapping("/login") public Map<String,String> login(@RequestBody Map<String,String> b,HttpServletRequest r,HttpServletResponse response){
    check(r);
-   String database=b.getOrDefault("database","oracle");
+   String database=b.getOrDefault("database","supabase");
    if(!"oracle".equals(database)&&!"supabase".equals(database))
      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose Oracle or Supabase");
    if(!allowLogin() || !loginSlots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try again later");
@@ -132,6 +132,29 @@ public class BankingApplication {
      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Beneficiary registration temporarily unavailable");
    }
  }
+ @PostMapping("/beneficiaries/{id}/verify")
+ public Map<String,String> verifyBeneficiary(@PathVariable long id,HttpServletRequest request){
+   check(request);
+   long hubId=requireSupabaseCustomer(request);
+   try(var connection=openSupabaseConnection();
+       var statement=connection.prepareStatement("select ibs_app.verify_accesshub_beneficiary(?,?)")){
+     statement.setLong(1,hubId);
+     statement.setLong(2,id);
+     statement.setQueryTimeout(5);
+     try(var rows=statement.executeQuery()){
+       if(!rows.next()) throw new java.sql.SQLException("Missing verification result");
+       return Map.of("status",rows.getString(1));
+     }
+   }catch(java.sql.SQLException error){
+     if("42501".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Beneficiary access unavailable");
+     if("22023".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.CONFLICT,"Beneficiary is no longer pending or is unavailable");
+     LOG.warn("event=SUPABASE_BENEFICIARY_VERIFY_FAILED SQLState={}",error.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Beneficiary verification temporarily unavailable");
+   }
+ }
+
  @GetMapping("/beneficiaries")
  public List<Map<String,Object>> beneficiaries(HttpServletRequest request,HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
