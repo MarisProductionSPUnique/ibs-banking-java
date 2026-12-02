@@ -226,5 +226,37 @@ public class BankingApplication {
    }
    return rows;
  }
- @RequestMapping({"/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
+ @GetMapping("/transactions")
+ public List<Map<String,Object>> transactions(@RequestParam String account,HttpServletRequest request,HttpServletResponse response){
+   response.setHeader("Cache-Control","no-store");
+   long hubId=requireSupabaseCustomer(request);
+   List<Map<String,Object>> result=new ArrayList<>();
+   try(var connection=openSupabaseConnection();
+       var statement=connection.prepareStatement("select * from ibs_app.list_accesshub_transactions(?,?)")){
+     statement.setLong(1,hubId);
+     statement.setString(2,account);
+     statement.setQueryTimeout(5);
+     try(var rows=statement.executeQuery()){
+       while(rows.next()){
+         Map<String,Object> transaction=new LinkedHashMap<>();
+         transaction.put("reference",rows.getString("reference"));
+         transaction.put("type",rows.getString("transaction_type"));
+         transaction.put("amount",rows.getBigDecimal("amount"));
+         transaction.put("direction",rows.getString("direction"));
+         transaction.put("status",rows.getString("status"));
+         var posted=rows.getTimestamp("posted_at");
+         transaction.put("postedAt",posted==null?null:posted.toInstant().toString());
+         result.add(transaction);
+       }
+     }
+   }catch(java.sql.SQLException error){
+     if("42501".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Account unavailable");
+     LOG.warn("event=SUPABASE_TRANSACTION_LOOKUP_FAILED SQLState={}",error.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Transaction history temporarily unavailable");
+   }
+   return result;
+ }
+
+ @RequestMapping("/transfer") public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
 }
