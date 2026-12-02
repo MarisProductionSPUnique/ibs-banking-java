@@ -58,7 +58,27 @@ el('loadBeneficiaries').onclick=async()=>{
  try {
   const rows=await api('beneficiaries');
   if(version!==refreshVersion)return;
-  el('beneficiaryList').replaceChildren(...rows.map(row=>node('li',row.name+' · '+row.account+' · '+row.status)));
+  el('beneficiaryList').replaceChildren(...rows.map(row=>{
+   const item=node('li',row.name+' · '+row.account+' · '+row.status);
+   if(row.status==='PENDING'){
+    const verify=node('button','Verify beneficiary');
+    verify.type='button';
+    verify.onclick=async()=>{
+     verify.disabled=true;
+     const sessionVersion=refreshVersion;
+     try{
+      const result=await api('beneficiaries/'+encodeURIComponent(row.id)+'/verify',{});
+      if(sessionVersion!==refreshVersion)return;
+      el('addBeneficiaryStatus').textContent=result.status==='ACTIVE'?'Beneficiary verified and active.':'Verification failed. The beneficiary is blocked.';
+      el('loadBeneficiaries').click();
+     }catch(error){
+      if(sessionVersion===refreshVersion)el('addBeneficiaryStatus').textContent=({409:'This beneficiary is no longer pending. Refresh the list.',503:'Verification is temporarily unavailable. Try again shortly.'})[error.status]||error.message;
+     }finally{verify.disabled=false;}
+    };
+    item.append(verify);
+   }
+   return item;
+  }));
   el('beneficiaryMessage').textContent=rows.length?'':'No saved beneficiaries.';
  } catch(error) {
   if(version===refreshVersion)el('beneficiaryMessage').textContent=error.message;
