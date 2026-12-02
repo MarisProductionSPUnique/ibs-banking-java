@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IBS / EIMP Training Terminal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:#172a3a;font:16px system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:clamp(16px,4vw,48px)}h1{margin:0;font-size:clamp(26px,4vw,38px)}
+p{line-height:1.5;margin:8px 0 20px}.panel{background:white;border:1px solid #ccd7df;border-radius:16px;padding:clamp(14px,3vw,24px)}
+.targets,.shortcuts,form{display:flex;flex-wrap:wrap;gap:12px}label{display:grid;gap:5px;font-weight:600}.targets label{flex:1 1 180px}
+button,input,select{font:inherit;border-radius:8px;border:1px solid #8297a7;padding:10px 12px;min-height:44px;color:inherit;background:white}
+button{cursor:pointer;font-weight:650}button[type=submit]{background:#105c51;color:white;border-color:#105c51}button:disabled{opacity:.65;cursor:wait}
+.shortcut{background:#eaf5f2;border-color:#8eb9b0}.shortcuts{margin:16px 0}
+.console{background:#101e29;color:#e1eef3;border-radius:12px;overflow:hidden}.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1b303e;padding:8px 14px}.bar button{background:transparent;color:inherit;border-color:#76939f}
+#screen{margin:0;min-height:220px;height:34vh;max-height:460px;overflow:auto;padding:15px;font:14px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+form{align-items:end;margin-top:16px}form label{flex:1 1 230px}input{width:100%;font-family:ui-monospace,monospace}
+small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b47722;outline-offset:2px}
+</style>
+</head>
+<body><main>
+<h1>Training Terminal</h1>
+<p>Investigate IBS and EIMP incidents using read-only Linux commands on training logs.</p>
+<section class="panel" aria-label="Terminal workspace">
+<div class="targets">
+<label>Application<select id="app"><option value="ibs">IBS Banking</option><option value="eimp">EIMP Insurance</option></select></label>
+<label>Server<select id="tier"><option value="web">Web server · Apache</option><option value="app">Application server · Tomcat</option></select></label>
+</div>
+<div class="shortcuts">
+<button type="button" class="shortcut" id="latest">Latest log entries</button>
+<button type="button" class="shortcut" id="errors">Find errors</button>
+<button type="button" class="shortcut" id="help">Supported commands</button>
+</div>
+<div class="console">
+<div class="bar"><strong id="target">ibs-web</strong><button type="button" id="clear">Clear output</button></div>
+<pre id="screen" role="log" aria-live="polite" tabindex="0">Select a server and run a command.</pre>
+</div>
+<form id="form">
+<label>Unix command<input id="command" required maxlength="256" autocomplete="off" spellcheck="false" placeholder="tail -n 5 access.log"></label>
+<button type="submit" id="run">Run command</button>
+</form>
+<small id="scenario"></small>
+</section></main>
+<script>
+const byId = id => document.getElementById(id);
+const app = byId('app');
+const tier = byId('tier');
+const command = byId('command');
+const screen = byId('screen');
+const run = byId('run');
+const log = () => tier.value === 'web' ? 'access.log' : 'application.log';
+const target = () => app.value + '-' + tier.value;
+function refreshTarget() {
+  byId('target').textContent = target();
+  command.placeholder = 'tail -n 5 ' + log();
+  byId('scenario').textContent = app.value === 'ibs'
+    ? 'Exercise: Trace the failed transfer using request ID IBS-71 in both server logs.'
+    : 'Exercise: Trace the claim timeout using request ID EIMP-32 in both server logs.';
+}
+async function execute(value) {
+  if (!value.trim() || run.disabled) return;
+  const payload = {app: app.value, tier: tier.value, command: value};
+  run.disabled = true;
+  run.textContent = 'Running…';
+  let output = '';
+  try {
+    const response = await fetch('/run', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    output = response.ok
+      ? (result.stdout || '') + (result.stderr || '') + (result.stdout || result.stderr ? '' : '(No output)\n') + '\nExit ' + result.exit
+      : result.error;
+  } catch {
+    output = 'The local training server could not be reached.';
+  } finally {
+    screen.textContent = (screen.textContent + '\n\n' + payload.app + '-' + payload.tier + ' $ ' + value + '\n' + output).slice(-24000);
+    screen.scrollTop = screen.scrollHeight;
+    run.disabled = false;
+    run.textContent = 'Run command';
+  }
+}
+byId('form').addEventListener('submit', event => { event.preventDefault(); execute(command.value); });
+function shortcut(value) { if (run.disabled) return; command.value = value; execute(value); }
+byId('latest').onclick = () => shortcut('tail -n 5 ' + log());
+byId('errors').onclick = () => shortcut(tier.value === 'web' ? 'grep -n " 50" access.log' : 'grep -in ERROR application.log');
+byId('help').onclick = () => shortcut('help');
+byId('clear').onclick = () => { screen.textContent = ''; };
+app.onchange = tier.onchange = refreshTarget;
+refreshTarget();
+</script></body></html>

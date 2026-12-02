@@ -1,0 +1,3 @@
+2026-12-02 10:15:09 INFO Account lookup completed
+2026-12-02 10:15:33 ERROR request_id=IBS-71 SQLException: connection pool exhausted while processing transfer
+2026-12-02 10:16:01 INFO Database connection pool recovered

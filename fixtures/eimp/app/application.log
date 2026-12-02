@@ -1,0 +1,3 @@
+2026-12-02 11:20:21 INFO request_id=EIMP-32 Claim submission started
+2026-12-02 11:20:24 ERROR request_id=EIMP-32 SocketTimeoutException: policy lookup timed out
+2026-12-02 11:21:48 INFO Policy lookup returned successfully
