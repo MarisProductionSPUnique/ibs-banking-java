@@ -41,31 +41,75 @@ public class BankingApplication {
  }
  @PostMapping("/login") public Map<String,String> login(@RequestBody Map<String,String> b,HttpServletRequest r,HttpServletResponse response){
    check(r);
+   String database=b.getOrDefault("database","oracle");
+   if(!"oracle".equals(database)&&!"supabase".equals(database))
+     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose Oracle or Supabase");
    if(!allowLogin() || !loginSlots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try again later");
    try{
      var identity=accessHub.login(b.get("username"),b.get("password"));
+     if("supabase".equals(database)){
+       supabaseAccounts(identity.id());
+       startCustomerSession(r,identity,database);
+       return Map.of("customer",identity.username(),"bankingMode","SUPABASE_READ_ONLY");
+     }
      var customer=authentication.mappedCustomer(identity.id())
        .orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN,"No active customer mapping"));
-     HttpSession old=r.getSession(false);if(old!=null)old.invalidate();
-     HttpSession session=r.getSession(true);
-     session.setMaxInactiveInterval(900);
+     HttpSession session=startCustomerSession(r,identity,database);
      session.setAttribute("customerId",customer.customerId());
      session.setAttribute("userId",customer.userId());
-     session.setAttribute("accessHubId",identity.id());
-     session.setAttribute("accessHubUsername",identity.username());
+
      
      return Map.of("customer",customer.username(),"bankingMode","ORACLE_READ_ONLY");
    }catch(java.sql.SQLException e){
      throw unavailable("LOGIN",e,response);
    }finally{loginSlots.release();}
  }
+ private HttpSession startCustomerSession(HttpServletRequest request,AccessHubClient.Identity identity,String database){
+   HttpSession old=request.getSession(false);
+   if(old!=null)old.invalidate();
+   HttpSession session=request.getSession(true);
+   session.setMaxInactiveInterval(900);
+   session.setAttribute("accessHubId",identity.id());
+   session.setAttribute("accessHubUsername",identity.username());
+   session.setAttribute("database",database);
+   return session;
+ }
+ private List<Map<String,Object>> supabaseAccounts(long hubId){
+   String url=System.getenv("IBS_CUSTOMER_JDBC_URL"),user=System.getenv("IBS_CUSTOMER_JDBC_USER"),password=System.getenv("IBS_CUSTOMER_JDBC_PASSWORD");
+   if(url==null||url.isBlank()||user==null||password==null||password.isBlank())
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase is not configured");
+   String query="select * from ibs_app.list_accesshub_customer_accounts(?)";
+   List<Map<String,Object>> accounts=new ArrayList<>();
+   try(var connection=java.sql.DriverManager.getConnection(url,user,password);
+       var statement=connection.prepareStatement(query)){
+     statement.setLong(1,hubId);
+     statement.setQueryTimeout(5);
+     try(var rows=statement.executeQuery()){
+       while(rows.next()) accounts.add(Map.of("customerNumber",rows.getString("customer_number"),
+         "customerName",rows.getString("customer_name"),"account",rows.getString("account_number"),
+         "accountType",rows.getString("account_type"),"branch",rows.getString("branch_name"),
+         "ifsc",rows.getString("ifsc"),"currency",rows.getString("currency"),
+         "balance",rows.getBigDecimal("balance"),"status",rows.getString("status"),
+         "openedAt",rows.getTimestamp("opened_at").toInstant().toString()));
+     }
+   }catch(java.sql.SQLException e){
+     if("42501".equals(e.getSQLState())&&"Customer mapping unavailable".equals(e.getMessage().lines().findFirst().orElse("").replace("ERROR: ","")))
+       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"No active customer mapping");
+     LOG.warn("event=SUPABASE_ACCOUNT_LOOKUP_FAILED SQLState={}",e.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase accounts temporarily unavailable");
+   }
+   return accounts;
+ }
  @PostMapping("/logout") public Map<String,String> logout(HttpServletRequest r){check(r);HttpSession s=r.getSession(false);if(s!=null)s.invalidate();return Map.of("status","LOGGED_OUT");}
  @GetMapping("/accounts") public List<Map<String,Object>> accounts(HttpServletRequest r, HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
    HttpSession session=r.getSession(false);
-   if(session==null || !(session.getAttribute("customerId") instanceof Long customerId) || !(session.getAttribute("accessHubId") instanceof Long hubId) || !(session.getAttribute("accessHubUsername") instanceof String hubName) || !(session.getAttribute("userId") instanceof Long oracleId))
+   if(session==null || !(session.getAttribute("accessHubId") instanceof Long hubId) || !(session.getAttribute("accessHubUsername") instanceof String hubName))
      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Login required");
    if(!accessHub.allowed(new AccessHubClient.Identity(hubId,hubName))){session.invalidate();throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Access no longer active");}
+   if("supabase".equals(session.getAttribute("database")))return supabaseAccounts(hubId);
+   if(!(session.getAttribute("customerId") instanceof Long customerId) || !(session.getAttribute("userId") instanceof Long oracleId))
+     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Login required");
    try {
      var mapped=authentication.mappedCustomer(hubId);
      if(mapped.isEmpty() || mapped.get().customerId()!=customerId || mapped.get().userId()!=oracleId){session.invalidate();throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Identity mapping changed");}
