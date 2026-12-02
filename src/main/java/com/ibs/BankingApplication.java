@@ -75,13 +75,10 @@ public class BankingApplication {
    return session;
  }
  private List<Map<String,Object>> supabaseAccounts(long hubId){
-   String url=System.getenv("IBS_CUSTOMER_JDBC_URL"),user=System.getenv("IBS_CUSTOMER_JDBC_USER"),password=System.getenv("IBS_CUSTOMER_JDBC_PASSWORD");
-   if(url==null||url.isBlank()||user==null||password==null||password.isBlank())
-     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase is not configured");
    String query="select * from ibs_app.list_accesshub_customer_accounts(?)";
    List<Map<String,Object>> accounts=new ArrayList<>();
-   try(var connection=java.sql.DriverManager.getConnection(url,user,password);
-       var statement=connection.prepareStatement(query)){
+   try(var connection=openSupabaseConnection();var statement=connection.prepareStatement(query)){
+
      statement.setLong(1,hubId);
      statement.setQueryTimeout(5);
      try(var rows=statement.executeQuery()){
@@ -100,6 +97,45 @@ public class BankingApplication {
    }
    return accounts;
  }
+ private java.sql.Connection openSupabaseConnection() throws java.sql.SQLException {
+   String url=System.getenv("IBS_CUSTOMER_JDBC_URL"),user=System.getenv("IBS_CUSTOMER_JDBC_USER"),password=System.getenv("IBS_CUSTOMER_JDBC_PASSWORD");
+   if(url==null||url.isBlank()||user==null||password==null||password.isBlank())
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase is not configured");
+   return java.sql.DriverManager.getConnection(url,user,password);
+ }
+
+ @GetMapping("/beneficiaries")
+ public List<Map<String,Object>> beneficiaries(HttpServletRequest request,HttpServletResponse response){
+   response.setHeader("Cache-Control","no-store");
+   HttpSession session=request.getSession(false);
+   if(session==null || !(session.getAttribute("accessHubId") instanceof Long hubId)
+      || !(session.getAttribute("accessHubUsername") instanceof String hubName))
+     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Login required");
+   if(!accessHub.allowed(new AccessHubClient.Identity(hubId,hubName))){
+     session.invalidate();
+     throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Access no longer active");
+   }
+   if(!"supabase".equals(session.getAttribute("database")))
+     throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Saved beneficiaries are available in Supabase mode");
+   List<Map<String,Object>> beneficiaries=new ArrayList<>();
+   try(var connection=openSupabaseConnection();
+       var statement=connection.prepareStatement("select * from ibs_app.list_accesshub_beneficiaries(?)")){
+     statement.setLong(1,hubId);
+     statement.setQueryTimeout(5);
+     try(var rows=statement.executeQuery()){
+       while(rows.next()) beneficiaries.add(Map.of(
+         "id",rows.getLong("beneficiary_id"),"name",rows.getString("name"),
+         "account",rows.getString("account_reference"),"status",rows.getString("status")));
+     }
+   }catch(java.sql.SQLException error){
+     if("42501".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Beneficiary access unavailable");
+     LOG.warn("event=SUPABASE_BENEFICIARY_LOOKUP_FAILED SQLState={}",error.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Saved beneficiaries temporarily unavailable");
+   }
+   return beneficiaries;
+ }
+
  @PostMapping("/logout") public Map<String,String> logout(HttpServletRequest r){check(r);HttpSession s=r.getSession(false);if(s!=null)s.invalidate();return Map.of("status","LOGGED_OUT");}
  @GetMapping("/accounts") public List<Map<String,Object>> accounts(HttpServletRequest r, HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
@@ -132,5 +168,5 @@ public class BankingApplication {
    }
    return rows;
  }
- @RequestMapping({"/beneficiaries","/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
+ @RequestMapping({"/transfer","/transactions"}) public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
 }
