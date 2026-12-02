@@ -104,9 +104,41 @@ public class BankingApplication {
    return java.sql.DriverManager.getConnection(url,user,password);
  }
 
+ public record BeneficiaryInput(String name,String account,String ifsc){}
+ @PostMapping("/beneficiaries")
+ @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> addBeneficiary(@RequestBody BeneficiaryInput input,HttpServletRequest request){
+   check(request);
+   long hubId=requireSupabaseCustomer(request);
+   try(var connection=openSupabaseConnection();
+       var statement=connection.prepareStatement("select ibs_app.add_accesshub_beneficiary(?,?,?,?)")){
+     statement.setLong(1,hubId);
+     statement.setString(2,input.name());
+     statement.setString(3,input.account());
+     statement.setString(4,input.ifsc());
+     statement.setQueryTimeout(5);
+     try(var rows=statement.executeQuery()){
+       if(!rows.next()) throw new java.sql.SQLException("Missing beneficiary result");
+       return Map.of("id",rows.getLong(1),"status","PENDING");
+     }
+   }catch(java.sql.SQLException error){
+     if("42501".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Beneficiary registration unavailable");
+     if("22023".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter an active internal account and matching IFSC");
+     if("23505".equals(error.getSQLState()))
+       throw new ResponseStatusException(HttpStatus.CONFLICT,"Beneficiary already exists");
+     LOG.warn("event=SUPABASE_BENEFICIARY_CREATE_FAILED SQLState={}",error.getSQLState());
+     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Beneficiary registration temporarily unavailable");
+   }
+ }
  @GetMapping("/beneficiaries")
  public List<Map<String,Object>> beneficiaries(HttpServletRequest request,HttpServletResponse response){
    response.setHeader("Cache-Control","no-store");
+   long hubId=requireSupabaseCustomer(request);
+   return listBeneficiaries(hubId);
+ }
+ private long requireSupabaseCustomer(HttpServletRequest request){
    HttpSession session=request.getSession(false);
    if(session==null || !(session.getAttribute("accessHubId") instanceof Long hubId)
       || !(session.getAttribute("accessHubUsername") instanceof String hubName))
@@ -117,6 +149,9 @@ public class BankingApplication {
    }
    if(!"supabase".equals(session.getAttribute("database")))
      throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Saved beneficiaries are available in Supabase mode");
+   return hubId;
+ }
+ private List<Map<String,Object>> listBeneficiaries(long hubId){
    List<Map<String,Object>> beneficiaries=new ArrayList<>();
    try(var connection=openSupabaseConnection();
        var statement=connection.prepareStatement("select * from ibs_app.list_accesshub_beneficiaries(?)")){
