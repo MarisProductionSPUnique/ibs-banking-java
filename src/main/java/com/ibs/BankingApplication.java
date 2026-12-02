@@ -258,5 +258,35 @@ public class BankingApplication {
    return result;
  }
 
- @RequestMapping("/transfer") public void disabled(){throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Unavailable in read-only banking mode");}
+ public record TransferInput(String account,Long beneficiaryId,BigDecimal amount,String requestKey){}
+ @PostMapping("/transfer")
+ public Map<String,Object> transfer(@RequestBody TransferInput input,HttpServletRequest request){
+   check(request);
+   long hubId=requireSupabaseCustomer(request);
+   if(input.account()==null||input.beneficiaryId()==null||input.amount()==null||input.requestKey()==null)
+     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Account, beneficiary, amount and request key are required");
+   try(var connection=openSupabaseConnection();
+       var statement=connection.prepareStatement("select * from ibs_app.submit_customer_transfer(?,?,?, ?,?)")){
+     statement.setLong(1,hubId);
+     statement.setString(2,input.account());
+     statement.setLong(3,input.beneficiaryId());
+     statement.setBigDecimal(4,input.amount());
+     statement.setString(5,input.requestKey());
+     statement.setQueryTimeout(12);
+     try(var rows=statement.executeQuery()){
+       if(!rows.next())throw new java.sql.SQLException("Missing transfer result");
+       return Map.of("reference",rows.getString("reference"),"status",rows.getString("status"));
+     }
+   }catch(java.sql.SQLException error){
+     throw switch(Objects.toString(error.getSQLState(),"")){
+       case "42501" -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Transfer access unavailable");
+       case "22023" -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Check the account, beneficiary, balance and transfer limits");
+       case "23505" -> new ResponseStatusException(HttpStatus.CONFLICT,"Transfer request conflicts with an existing request");
+       default -> {
+         LOG.warn("event=SUPABASE_TRANSFER_FAILED SQLState={}",error.getSQLState());
+         yield new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Transfer result unavailable");
+       }
+     };
+   }
+ }
 }
