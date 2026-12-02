@@ -41,7 +41,7 @@ public class BankingApplication {
  }
  @PostMapping("/login") public Map<String,String> login(@RequestBody Map<String,String> b,HttpServletRequest r,HttpServletResponse response){
    check(r);
-   String database=b.getOrDefault("database","oracle");
+   String database=b.getOrDefault("database","supabase");
    if(!"oracle".equals(database)&&!"supabase".equals(database))
      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose Oracle or Supabase");
    if(!allowLogin() || !loginSlots.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try again later");
