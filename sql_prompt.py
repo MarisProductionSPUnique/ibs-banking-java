@@ -20,13 +20,24 @@ FUNCTIONS = {
     "abs", "avg", "coalesce", "count", "date", "ifnull", "length",
     "lower", "max", "min", "nullif", "round", "substr", "sum", "trim", "upper",
 }
+ACCESS_FIXTURES = """
+    CREATE TABLE app_users (user_id INTEGER PRIMARY KEY, username TEXT, account_status TEXT);
+    CREATE TABLE user_roles (user_id INTEGER, role_code TEXT);
+    CREATE TABLE support_cases (case_id INTEGER PRIMARY KEY, summary TEXT, priority TEXT, status TEXT, assignee_id INTEGER);
+    INSERT INTO app_users VALUES (1, 'training_customer', 'ACTIVE'), (2, 'training_support', 'ACTIVE');
+    INSERT INTO user_roles VALUES (1, 'CUSTOMER'), (2, 'SUPPORT');
+"""
+SUPPORT_CASES = {
+    "ibs": (71, "Transfer returned HTTP 503", "P2", "OPEN", 2),
+    "eimp": (32, "Claim submission timed out", "P2", "OPEN", 2),
+}
 
 
 def authorize(action, object_name, detail, database, source):
     if action == sqlite3.SQLITE_SELECT:
         return sqlite3.SQLITE_OK
     if action == sqlite3.SQLITE_READ and database in {"main", None}:
-        if object_name in {"accounts", "transfers", "policies", "claims"}:
+        if object_name in {"accounts", "transfers", "policies", "claims", "app_users", "user_roles", "support_cases"}:
             return sqlite3.SQLITE_OK
     if action == sqlite3.SQLITE_FUNCTION and detail in FUNCTIONS:
         return sqlite3.SQLITE_OK
@@ -40,6 +51,8 @@ def run_sql(payload):
         raise ValueError("Choose IBS or EIMP and enter a SQL query of up to 2,000 characters.")
     with closing(sqlite3.connect(":memory:")) as db:
         db.executescript(FIXTURES[app])
+        db.executescript(ACCESS_FIXTURES)
+        db.execute("INSERT INTO support_cases VALUES (?, ?, ?, ?, ?)", SUPPORT_CASES[app])
         db.execute("PRAGMA query_only = ON")
         db.set_authorizer(authorize)
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 8192)

@@ -39,7 +39,7 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 <button type="button" class="shortcut" id="errors">Find errors</button>
 <button type="button" class="shortcut" id="help">Supported commands</button>
 </div>
-<div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Load example query</button></div>
+<div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Business query</button><button type="button" class="shortcut" id="accessExample">User access query</button><button type="button" class="shortcut" id="supportExample">Support query</button></div>
 <div class="console">
 <div class="bar"><strong id="target">ibs-web</strong><button type="button" id="clear">Clear output</button></div>
 <pre id="screen" role="log" aria-live="polite" tabindex="0">Choose Unix or SQL and run a command.</pre>
@@ -113,6 +113,7 @@ function refreshTarget() {
     byId('scenario').textContent = app.value === 'ibs'
       ? 'SQLite training tables: accounts (account_id, customer, balance_inr), transfers (transfer_id, account_id, amount_inr, status).'
       : 'SQLite training tables: policies (policy_id, product, status), claims (claim_id, policy_id, amount_inr, status).';
+    byId('scenario').textContent += ' User access: app_users (user_id, username, account_status), user_roles (user_id, role_code). Support: support_cases (case_id, summary, priority, status, assignee_id).';
     return;
   }
   command.placeholder = 'tail -n 5 ' + log();
@@ -158,5 +159,13 @@ byId('clear').onclick = () => { screen.textContent = ''; clearTable(); };
 app.onchange = tier.onchange = refreshTarget;
 mode.onchange = () => { command.value = ''; refreshTarget(); };
 byId('example').onclick = () => { command.value = example(); command.focus(); };
+byId('accessExample').onclick = () => {
+  command.value = 'SELECT username, account_status, role_code FROM app_users JOIN user_roles USING (user_id);';
+  command.focus();
+};
+byId('supportExample').onclick = () => {
+  command.value = "SELECT case_id, summary, priority, status FROM support_cases WHERE status = 'OPEN';";
+  command.focus();
+};
 refreshTarget();
 </script></body></html>
