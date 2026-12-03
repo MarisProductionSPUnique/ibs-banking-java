@@ -31,13 +31,21 @@ SUPPORT_CASES = {
     "ibs": (71, "Transfer returned HTTP 503", "P2", "OPEN", 2),
     "eimp": (32, "Claim submission timed out", "P2", "OPEN", 2),
 }
+SCHEMA_TABLES = {
+    "ibs": {"business": {"accounts", "transfers"}},
+    "eimp": {"business": {"policies", "claims"}},
+}
+SHARED_SCHEMA_TABLES = {
+    "user": {"app_users", "user_roles"},
+    "support": {"support_cases"},
+}
 
 
-def authorize(action, object_name, detail, database, source):
+def authorize(tables, action, object_name, detail, database, source):
     if action == sqlite3.SQLITE_SELECT:
         return sqlite3.SQLITE_OK
     if action == sqlite3.SQLITE_READ and database in {"main", None}:
-        if object_name in {"accounts", "transfers", "policies", "claims", "app_users", "user_roles", "support_cases"}:
+        if object_name in tables:
             return sqlite3.SQLITE_OK
     if action == sqlite3.SQLITE_FUNCTION and detail in FUNCTIONS:
         return sqlite3.SQLITE_OK
@@ -49,12 +57,16 @@ def run_sql(payload):
     sql = payload.get("command")
     if not isinstance(app, str) or app not in FIXTURES or not isinstance(sql, str) or not 0 < len(sql.strip()) <= 2000:
         raise ValueError("Choose IBS or EIMP and enter a SQL query of up to 2,000 characters.")
+    schema = payload.get("schema", "business")
+    if not isinstance(schema, str) or schema not in {"business", *SHARED_SCHEMA_TABLES}:
+        raise ValueError("Choose Business, User Access, or Support.")
+    tables = SCHEMA_TABLES[app].get(schema) or SHARED_SCHEMA_TABLES[schema]
     with closing(sqlite3.connect(":memory:")) as db:
         db.executescript(FIXTURES[app])
         db.executescript(ACCESS_FIXTURES)
         db.execute("INSERT INTO support_cases VALUES (?, ?, ?, ?, ?)", SUPPORT_CASES[app])
         db.execute("PRAGMA query_only = ON")
-        db.set_authorizer(authorize)
+        db.set_authorizer(lambda *args: authorize(tables, *args))
         db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 8192)
         remaining = iter(range(1000))
         db.set_progress_handler(lambda: next(remaining, None) is None, 100)
@@ -66,7 +78,7 @@ def run_sql(payload):
             rows = cursor.fetchmany(51)
         except sqlite3.Error as error:
             if "authorized" in str(error) or "prohibited" in str(error):
-                raise ValueError("Only read-only SELECT queries on the training tables are allowed.") from error
+                raise ValueError("Only read-only SELECT queries on tables in the selected schema are allowed.") from error
             raise ValueError(str(error)) from error
     return {
         "columns": columns,

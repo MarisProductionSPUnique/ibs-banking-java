@@ -32,6 +32,7 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 <div class="targets">
 <label>Application<select id="app"><option value="ibs">IBS Banking</option><option value="eimp">EIMP Insurance</option></select></label>
 <label>Prompt<select id="mode"><option value="unix">Unix</option><option value="sql">SQL (read-only)</option></select></label>
+<label id="schemaLabel" style="display:none">Schema<select id="schema"><option value="business">Business</option><option value="user">User Access</option><option value="support">Support</option></select></label>
 <label id="serverLabel">Server<select id="tier"><option value="web">Web server · Apache</option><option value="app">Application server · Tomcat</option></select></label>
 </div>
 <div class="shortcuts" id="unixTools">
@@ -39,7 +40,7 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 <button type="button" class="shortcut" id="errors">Find errors</button>
 <button type="button" class="shortcut" id="help">Supported commands</button>
 </div>
-<div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Business query</button><button type="button" class="shortcut" id="accessExample">User access query</button><button type="button" class="shortcut" id="supportExample">Support query</button></div>
+<div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Load example query</button></div>
 <div class="console">
 <div class="bar"><strong id="target">ibs-web</strong><button type="button" id="clear">Clear output</button></div>
 <pre id="screen" role="log" aria-live="polite" tabindex="0">Choose Unix or SQL and run a command.</pre>
@@ -56,10 +57,15 @@ const byId = id => document.getElementById(id);
 const app = byId('app');
 const tier = byId('tier');
 const mode = byId('mode');
+const schema = byId('schema');
 const isSql = () => mode.value === 'sql';
-const example = () => app.value === 'ibs'
-  ? "SELECT * FROM transfers WHERE status = 'FAILED';"
-  : "SELECT * FROM claims WHERE status = 'SUBMITTED';";
+const sqlOptions = {
+  ibs: ["SELECT * FROM transfers WHERE status = 'FAILED';", 'accounts (account_id, customer, balance_inr), transfers (transfer_id, account_id, amount_inr, status)'],
+  eimp: ["SELECT * FROM claims WHERE status = 'SUBMITTED';", 'policies (policy_id, product, status), claims (claim_id, policy_id, amount_inr, status)'],
+  user: ['SELECT username, account_status, role_code FROM app_users JOIN user_roles USING (user_id);', 'app_users (user_id, username, account_status), user_roles (user_id, role_code)'],
+  support: ["SELECT case_id, summary, priority, status FROM support_cases WHERE status = 'OPEN';", 'support_cases (case_id, summary, priority, status, assignee_id)'],
+};
+const sqlOption = () => sqlOptions[schema.value === 'business' ? app.value : schema.value];
 const command = byId('command');
 const screen = byId('screen');
 const run = byId('run');
@@ -101,6 +107,7 @@ function refreshTarget() {
   clearTable();
   byId('serverLabel').hidden = isSql();
   byId('serverLabel').style.display = isSql() ? 'none' : '';
+  byId('schemaLabel').style.display = isSql() ? '' : 'none';
   byId('unixTools').style.display = isSql() ? 'none' : '';
   byId('sqlTools').hidden = !isSql();
   byId('sqlTools').style.display = isSql() ? '' : 'none';
@@ -109,11 +116,8 @@ function refreshTarget() {
   command.maxLength = isSql() ? 2000 : 256;
   run.textContent = isSql() ? 'Run query' : 'Run command';
   if (isSql()) {
-    command.placeholder = example();
-    byId('scenario').textContent = app.value === 'ibs'
-      ? 'SQLite training tables: accounts (account_id, customer, balance_inr), transfers (transfer_id, account_id, amount_inr, status).'
-      : 'SQLite training tables: policies (policy_id, product, status), claims (claim_id, policy_id, amount_inr, status).';
-    byId('scenario').textContent += ' User access: app_users (user_id, username, account_status), user_roles (user_id, role_code). Support: support_cases (case_id, summary, priority, status, assignee_id).';
+    command.placeholder = sqlOption()[0];
+    byId('scenario').textContent = 'SQLite training tables: ' + sqlOption()[1] + '.';
     return;
   }
   command.placeholder = 'tail -n 5 ' + log();
@@ -125,7 +129,7 @@ async function execute(value) {
   if (!value.trim() || run.disabled) return;
   const sqlMode = isSql();
   if (sqlMode) clearTable();
-  const payload = {app: app.value, tier: tier.value, command: value};
+  const payload = {app: app.value, tier: tier.value, schema: schema.value, command: value};
   run.disabled = true;
   run.textContent = 'Running…';
   let output = '';
@@ -136,7 +140,7 @@ async function execute(value) {
     const result = await response.json();
     if (response.ok && sqlMode) {
       const summary = result.truncated ? 'Showing first 50 rows.' : result.rows.length + ' row(s).';
-      if (isSql() && app.value === payload.app) showTable(result, payload.app, summary);
+      if (isSql() && app.value === payload.app && schema.value === payload.schema) showTable(result, payload.app, summary);
       output = summary + '\nExit ' + result.exit;
     } else output = response.ok
       ? (result.stdout || '') + (result.stderr || '') + (result.stdout || result.stderr ? '' : '(No output)\n') + '\nExit ' + result.exit
@@ -156,16 +160,9 @@ byId('latest').onclick = () => shortcut('tail -n 5 ' + log());
 byId('errors').onclick = () => shortcut(tier.value === 'web' ? 'grep -n " 50" access.log' : 'grep -in ERROR application.log');
 byId('help').onclick = () => shortcut('help');
 byId('clear').onclick = () => { screen.textContent = ''; clearTable(); };
-app.onchange = tier.onchange = refreshTarget;
+app.onchange = schema.onchange = () => { if (isSql()) command.value = ''; refreshTarget(); };
+tier.onchange = refreshTarget;
 mode.onchange = () => { command.value = ''; refreshTarget(); };
-byId('example').onclick = () => { command.value = example(); command.focus(); };
-byId('accessExample').onclick = () => {
-  command.value = 'SELECT username, account_status, role_code FROM app_users JOIN user_roles USING (user_id);';
-  command.focus();
-};
-byId('supportExample').onclick = () => {
-  command.value = "SELECT case_id, summary, priority, status FROM support_cases WHERE status = 'OPEN';";
-  command.focus();
-};
+byId('example').onclick = () => { command.value = sqlOption()[0]; command.focus(); };
 refreshTarget();
 </script></body></html>
