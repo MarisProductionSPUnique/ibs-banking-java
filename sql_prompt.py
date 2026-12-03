@@ -55,8 +55,9 @@ def run_sql(payload):
             if "authorized" in str(error) or "prohibited" in str(error):
                 raise ValueError("Only read-only SELECT queries on the training tables are allowed.") from error
             raise ValueError(str(error)) from error
-    def format_row(values):
-        return " | ".join("NULL" if value is None else str(value)[:120] for value in values)
-    lines = [format_row(columns), *(format_row(row) for row in rows[:50])]
-    lines.append("Showing first 50 rows." if len(rows) > 50 else f"{len(rows)} row(s).")
-    return {"stdout": "\n".join(lines)[:16000], "stderr": "", "exit": 0}
+    return {
+        "columns": columns,
+        "rows": [[None if value is None else str(value) for value in row] for row in rows[:50]],
+        "truncated": len(rows) > 50,
+        "exit": 0,
+    }
