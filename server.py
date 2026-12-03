@@ -14,6 +14,15 @@ TOOLS = {name: shutil.which(name) for name in ("ls", "cat", "head", "tail", "gre
 
 def command_args(command, log):
     args = shlex.split(command)
+    other_log, other_server = (
+        ("application.log", "Application server · Tomcat") if log == "access.log"
+        else ("access.log", "Web server · Apache")
+    )
+    if len(args) >= 2 and args[0] in {"cat", "head", "tail", "grep", "wc", "ls"} and args[-1] == other_log:
+        raise ValueError(
+            f"{other_log} belongs to {other_server}. "
+            f"Change the Server selection and run again, or use {log} on this server."
+        )
     if args in (["ls"], ["ls", "-l"]):
         return [*args, "--", log]
     if len(args) == 2 and args[0] in {"cat", "head", "tail"} and args[1] == log:
