@@ -9,7 +9,7 @@
 main{max-width:1000px;margin:auto;padding:clamp(16px,4vw,48px)}h1{margin:0;font-size:clamp(26px,4vw,38px)}
 p{line-height:1.5;margin:8px 0 20px}.panel{background:white;border:1px solid #ccd7df;border-radius:16px;padding:clamp(14px,3vw,24px)}
 .targets,.shortcuts,form{display:flex;flex-wrap:wrap;gap:12px}label{display:grid;gap:5px;font-weight:600}.targets label{flex:1 1 180px}
-button,input,select{font:inherit;border-radius:8px;border:1px solid #8297a7;padding:10px 12px;min-height:44px;color:inherit;background:white}
+button,input,textarea,select{font:inherit;border-radius:8px;border:1px solid #8297a7;padding:10px 12px;min-height:44px;color:inherit;background:white}
 button{cursor:pointer;font-weight:650}button[type=submit]{background:#105c51;color:white;border-color:#105c51}button:disabled{opacity:.65;cursor:wait}
 .shortcut{background:#eaf5f2;border-color:#8eb9b0}.shortcuts{margin:16px 0}
 .console{background:#101e29;color:#e1eef3;border-radius:12px;overflow:hidden}.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1b303e;padding:8px 14px}.bar button{background:transparent;color:inherit;border-color:#76939f}
@@ -21,17 +21,19 @@ table{border-collapse:collapse;width:100%;font:14px ui-monospace,monospace}
 caption{text-align:left;padding:12px;font:600 15px system-ui,sans-serif}
 th,td{text-align:left;padding:10px 12px;border-top:1px solid #dce4eb;min-width:6ch;max-width:32ch;overflow-wrap:anywhere}
 th{background:#eaf5f2}tbody tr:nth-child(even){background:#f3f6f8}
-form{align-items:end;margin-top:16px}form label{flex:1 1 230px}input{width:100%;font-family:ui-monospace,monospace}
-small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b47722;outline-offset:2px}
+form{align-items:end;margin-top:16px}form label{flex:1 1 230px}input,textarea{width:100%;font-family:ui-monospace,monospace}
+textarea{resize:vertical;min-height:110px}.sql-mode .workspace{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+.sql-mode #scenario{margin:0;padding:12px;background:#edf5f3;border-radius:8px;line-height:1.5}
+@media(max-width:640px){.sql-mode .workspace{grid-template-columns:minmax(0,1fr)}}
+small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #b47722;outline-offset:2px}
 </style>
 </head>
 <body><main>
-<h1>Training Terminal</h1>
-<p>Investigate IBS and EIMP incidents using Unix commands on training logs or read-only SQL on sample data.</p>
-<section class="panel" aria-label="Terminal workspace">
+<h1 id="pageTitle">Unix Training Terminal</h1>
+<p id="pageIntro">Investigate IBS and EIMP incidents using Unix commands on training logs.</p>
+<section class="panel" id="panel" aria-label="Training workspace">
 <div class="targets">
 <label>Application<select id="app"><option value="ibs">IBS Banking</option><option value="eimp">EIMP Insurance</option></select></label>
-<label>Prompt<select id="mode"><option value="unix">Unix</option><option value="sql">SQL (read-only)</option></select></label>
 <label id="schemaLabel" style="display:none">Schema<select id="schema"><option value="business">Business</option><option value="user">User Access</option><option value="support">Support</option></select></label>
 <label id="serverLabel">Server<select id="tier"><option value="web">Web server · Apache</option><option value="app">Application server · Tomcat</option></select></label>
 </div>
@@ -41,24 +43,24 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 <button type="button" class="shortcut" id="help">Supported commands</button>
 </div>
 <div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Load example query</button></div>
+<div class="workspace" id="workspace"><div id="workArea">
 <div class="console">
 <div class="bar"><strong id="target">ibs-web</strong><button type="button" id="clear">Clear output</button></div>
-<pre id="screen" role="log" aria-live="polite" tabindex="0">Choose Unix or SQL and run a command.</pre>
+<pre id="screen" role="log" aria-live="polite" tabindex="0">Choose a server and run a command.</pre>
 </div>
 <form id="form">
 <label><span id="commandLabel">Unix command</span><input id="command" required maxlength="256" autocomplete="off" spellcheck="false" placeholder="tail -n 5 access.log"></label>
 <button type="submit" id="run">Run command</button>
 </form>
-<section id="sqlResults" aria-label="SQL results" aria-live="polite" hidden></section>
+<section id="sqlResults" aria-label="SQL results" aria-live="polite" hidden></section></div>
 <small id="scenario"></small>
-</section></main>
+</div></section></main>
 <script>
 const byId = id => document.getElementById(id);
 const app = byId('app');
 const tier = byId('tier');
-const mode = byId('mode');
 const schema = byId('schema');
-const isSql = () => mode.value === 'sql';
+const isSql = () => location.pathname === '/sql';
 const sqlOptions = {
   ibs: ["SELECT * FROM transfers WHERE status = 'FAILED';", 'accounts (account_id, customer, balance_inr), transfers (transfer_id, account_id, amount_inr, status)'],
   eimp: ["SELECT * FROM claims WHERE status = 'SUBMITTED';", 'policies (policy_id, product, status), claims (claim_id, policy_id, amount_inr, status)'],
@@ -66,7 +68,27 @@ const sqlOptions = {
   support: ["SELECT case_id, summary, priority, status FROM support_cases WHERE status = 'OPEN';", 'support_cases (case_id, summary, priority, status, assignee_id)'],
 };
 const sqlOption = () => sqlOptions[schema.value === 'business' ? app.value : schema.value];
-const command = byId('command');
+let command = byId('command');
+if (isSql()) {
+  document.title = 'IBS / EIMP SQL Workbench';
+  byId('pageTitle').textContent = 'SQL Workbench';
+  byId('pageIntro').textContent = 'Run read-only SQL queries against IBS and EIMP training data.';
+  byId('panel').classList.add('sql-mode');
+  byId('workspace').prepend(byId('scenario'));
+  const worksheet = document.createElement('textarea');
+  worksheet.id = command.id;
+  worksheet.required = true;
+  worksheet.spellcheck = false;
+  command.replaceWith(worksheet);
+  command = worksheet;
+  command.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      execute(command.value);
+    }
+  });
+  byId('screen').textContent = 'Choose a schema and run a SELECT query.';
+}
 const screen = byId('screen');
 const run = byId('run');
 const sqlResults = byId('sqlResults');
@@ -162,7 +184,6 @@ byId('help').onclick = () => shortcut('help');
 byId('clear').onclick = () => { screen.textContent = ''; clearTable(); };
 app.onchange = schema.onchange = () => { if (isSql()) command.value = ''; refreshTarget(); };
 tier.onchange = refreshTarget;
-mode.onchange = () => { command.value = ''; refreshTarget(); };
 byId('example').onclick = () => { command.value = sqlOption()[0]; command.focus(); };
 refreshTarget();
 </script></body></html>

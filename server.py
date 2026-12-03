@@ -77,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path != "/":
+        if self.path not in {"/", "/unix", "/sql"}:
             self.send_error(404)
             return
         self.send_body(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
