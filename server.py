@@ -6,6 +6,8 @@ import shlex
 import shutil
 import subprocess
 
+from sql_prompt import run_sql
+
 ROOT = Path(__file__).resolve().parent
 APPS = {"ibs", "eimp"}
 TIERS = {"web", "app"}
@@ -81,14 +83,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_body(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
 
     def do_POST(self):
-        if self.path != "/run":
+        if self.path not in {"/run", "/sql"}:
             self.send_error(404)
             return
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 2048 or self.headers.get_content_type() != "application/json":
-                raise ValueError("Send a JSON command of up to 2 KB.")
-            result = run(json.loads(self.rfile.read(size)))
+            if not 0 < size <= 16000 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Send a JSON command of up to 16 KB.")
+            payload = json.loads(self.rfile.read(size))
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a command object.")
+            result = run_sql(payload) if self.path == "/sql" else run(payload)
             status = 200
         except (ValueError, TypeError) as error:
             result, status = {"error": str(error)}, 400

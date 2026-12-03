@@ -20,23 +20,25 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 </head>
 <body><main>
 <h1>Training Terminal</h1>
-<p>Investigate IBS and EIMP incidents using read-only Linux commands on training logs.</p>
+<p>Investigate IBS and EIMP incidents using Unix commands on training logs or read-only SQL on sample data.</p>
 <section class="panel" aria-label="Terminal workspace">
 <div class="targets">
 <label>Application<select id="app"><option value="ibs">IBS Banking</option><option value="eimp">EIMP Insurance</option></select></label>
-<label>Server<select id="tier"><option value="web">Web server · Apache</option><option value="app">Application server · Tomcat</option></select></label>
+<label>Prompt<select id="mode"><option value="unix">Unix</option><option value="sql">SQL (read-only)</option></select></label>
+<label id="serverLabel">Server<select id="tier"><option value="web">Web server · Apache</option><option value="app">Application server · Tomcat</option></select></label>
 </div>
-<div class="shortcuts">
+<div class="shortcuts" id="unixTools">
 <button type="button" class="shortcut" id="latest">Latest log entries</button>
 <button type="button" class="shortcut" id="errors">Find errors</button>
 <button type="button" class="shortcut" id="help">Supported commands</button>
 </div>
+<div class="shortcuts" id="sqlTools" hidden style="display:none"><button type="button" class="shortcut" id="example">Load example query</button></div>
 <div class="console">
 <div class="bar"><strong id="target">ibs-web</strong><button type="button" id="clear">Clear output</button></div>
-<pre id="screen" role="log" aria-live="polite" tabindex="0">Select a server and run a command.</pre>
+<pre id="screen" role="log" aria-live="polite" tabindex="0">Choose Unix or SQL and run a command.</pre>
 </div>
 <form id="form">
-<label>Unix command<input id="command" required maxlength="256" autocomplete="off" spellcheck="false" placeholder="tail -n 5 access.log"></label>
+<label><span id="commandLabel">Unix command</span><input id="command" required maxlength="256" autocomplete="off" spellcheck="false" placeholder="tail -n 5 access.log"></label>
 <button type="submit" id="run">Run command</button>
 </form>
 <small id="scenario"></small>
@@ -45,13 +47,33 @@ small{display:block;margin-top:12px}button:focus-visible,input:focus-visible,sel
 const byId = id => document.getElementById(id);
 const app = byId('app');
 const tier = byId('tier');
+const mode = byId('mode');
+const isSql = () => mode.value === 'sql';
+const example = () => app.value === 'ibs'
+  ? "SELECT * FROM transfers WHERE status = 'FAILED';"
+  : "SELECT * FROM claims WHERE status = 'SUBMITTED';";
 const command = byId('command');
 const screen = byId('screen');
 const run = byId('run');
 const log = () => tier.value === 'web' ? 'access.log' : 'application.log';
 const target = () => app.value + '-' + tier.value;
 function refreshTarget() {
-  byId('target').textContent = target();
+  byId('serverLabel').hidden = isSql();
+  byId('serverLabel').style.display = isSql() ? 'none' : '';
+  byId('unixTools').style.display = isSql() ? 'none' : '';
+  byId('sqlTools').hidden = !isSql();
+  byId('sqlTools').style.display = isSql() ? '' : 'none';
+  byId('target').textContent = isSql() ? app.value + '-sql' : target();
+  byId('commandLabel').textContent = isSql() ? 'SQL query' : 'Unix command';
+  command.maxLength = isSql() ? 2000 : 256;
+  run.textContent = isSql() ? 'Run query' : 'Run command';
+  if (isSql()) {
+    command.placeholder = example();
+    byId('scenario').textContent = app.value === 'ibs'
+      ? 'SQLite training tables: accounts (account_id, customer, balance_inr), transfers (transfer_id, account_id, amount_inr, status).'
+      : 'SQLite training tables: policies (policy_id, product, status), claims (claim_id, policy_id, amount_inr, status).';
+    return;
+  }
   command.placeholder = 'tail -n 5 ' + log();
   byId('scenario').textContent = app.value === 'ibs'
     ? 'Exercise: Trace the failed transfer using request ID IBS-71 in both server logs.'
@@ -59,12 +81,13 @@ function refreshTarget() {
 }
 async function execute(value) {
   if (!value.trim() || run.disabled) return;
+  const sqlMode = isSql();
   const payload = {app: app.value, tier: tier.value, command: value};
   run.disabled = true;
   run.textContent = 'Running…';
   let output = '';
   try {
-    const response = await fetch('/run', {
+    const response = await fetch(sqlMode ? '/sql' : '/run', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
     const result = await response.json();
@@ -72,12 +95,12 @@ async function execute(value) {
       ? (result.stdout || '') + (result.stderr || '') + (result.stdout || result.stderr ? '' : '(No output)\n') + '\nExit ' + result.exit
       : result.error;
   } catch {
-    output = 'The local training server could not be reached.';
+    output = 'The training server could not be reached.';
   } finally {
-    screen.textContent = (screen.textContent + '\n\n' + payload.app + '-' + payload.tier + ' $ ' + value + '\n' + output).slice(-24000);
+    screen.textContent = (screen.textContent + '\n\n' + payload.app + '-' + (sqlMode ? 'sql> ' : payload.tier + ' $ ') + value + '\n' + output).slice(-24000);
     screen.scrollTop = screen.scrollHeight;
     run.disabled = false;
-    run.textContent = 'Run command';
+    run.textContent = isSql() ? 'Run query' : 'Run command';
   }
 }
 byId('form').addEventListener('submit', event => { event.preventDefault(); execute(command.value); });
@@ -87,5 +110,7 @@ byId('errors').onclick = () => shortcut(tier.value === 'web' ? 'grep -n " 50" ac
 byId('help').onclick = () => shortcut('help');
 byId('clear').onclick = () => { screen.textContent = ''; };
 app.onchange = tier.onchange = refreshTarget;
+mode.onchange = () => { command.value = ''; refreshTarget(); };
+byId('example').onclick = () => { command.value = example(); command.focus(); };
 refreshTarget();
 </script></body></html>
