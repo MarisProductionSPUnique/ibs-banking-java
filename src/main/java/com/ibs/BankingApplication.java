@@ -65,14 +65,38 @@ public class BankingApplication {
    }finally{loginSlots.release();}
  }
  private HttpSession startCustomerSession(HttpServletRequest request,AccessHubClient.Identity identity,String database){
-   HttpSession old=request.getSession(false);
-   if(old!=null)old.invalidate();
-   HttpSession session=request.getSession(true);
-   session.setMaxInactiveInterval(900);
+   HttpSession session=renewSession(request);
    session.setAttribute("accessHubId",identity.id());
    session.setAttribute("accessHubUsername",identity.username());
    session.setAttribute("database",database);
    return session;
+ }
+ private HttpSession renewSession(HttpServletRequest request){
+   HttpSession old=request.getSession(false);
+   if(old!=null)old.invalidate();
+   HttpSession session=request.getSession(true);
+   session.setMaxInactiveInterval(900);
+   return session;
+ }
+ public record StaffLogin(String username, String password, String role) {}
+ @PostMapping("/loans/staff/login")
+ public Map<String,String> loanStaffLogin(@RequestBody StaffLogin input, HttpServletRequest request,
+     HttpServletResponse response){
+   check(request);
+   response.setHeader("Cache-Control", "no-store");
+   if(!"LOAN_OFFICER".equals(input.role()) && !"BRANCH_MANAGER".equals(input.role()))
+     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a loan staff role");
+   if(!allowLogin() || !loginSlots.tryAcquire())
+     throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Try again later");
+   try {
+     var identity=accessHub.login(input.username(),input.password(),input.role());
+     var session=renewSession(request);
+     session.setAttribute("loanStaffIdentity",identity);
+     session.setAttribute("loanStaffRole",input.role());
+     return Map.of("role",input.role());
+   } finally {
+     loginSlots.release();
+   }
  }
  private List<Map<String,Object>> supabaseAccounts(long hubId){
    String query="select * from ibs_app.list_accesshub_customer_accounts(?)";
@@ -97,7 +121,7 @@ public class BankingApplication {
    }
    return accounts;
  }
- private java.sql.Connection openSupabaseConnection() throws java.sql.SQLException {
+ java.sql.Connection openSupabaseConnection() throws java.sql.SQLException {
    String url=System.getenv("IBS_CUSTOMER_JDBC_URL"),user=System.getenv("IBS_CUSTOMER_JDBC_USER"),password=System.getenv("IBS_CUSTOMER_JDBC_PASSWORD");
    if(url==null||url.isBlank()||user==null||password==null||password.isBlank())
      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase is not configured");
@@ -161,7 +185,7 @@ public class BankingApplication {
    long hubId=requireSupabaseCustomer(request);
    return listBeneficiaries(hubId);
  }
- private long requireSupabaseCustomer(HttpServletRequest request){
+ long requireSupabaseCustomer(HttpServletRequest request){
    HttpSession session=request.getSession(false);
    if(session==null || !(session.getAttribute("accessHubId") instanceof Long hubId)
       || !(session.getAttribute("accessHubUsername") instanceof String hubName))
@@ -171,7 +195,7 @@ public class BankingApplication {
      throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Access no longer active");
    }
    if(!"supabase".equals(session.getAttribute("database")))
-     throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Saved beneficiaries are available in Supabase mode");
+     throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Choose Supabase when signing in to use this service");
    return hubId;
  }
  private List<Map<String,Object>> listBeneficiaries(long hubId){
