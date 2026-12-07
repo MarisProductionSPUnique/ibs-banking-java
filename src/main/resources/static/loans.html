@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loans | IBS Banking</title>
+  <link rel="stylesheet" href="/loans.css">
+  <script src="/loans.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="page masthead-inner">
+      <a class="brand" href="/">IBS Banking</a>
+      <nav aria-label="Banking navigation">
+        <a href="/">Customer dashboard</a>
+        <button id="sign-out" class="secondary on-dark" type="button" hidden>Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="page-title">
+      <div><h1>Loans</h1><p>IBS Banking training environment</p></div>
+      <button id="refresh-page" class="secondary" type="button" hidden>Refresh</button>
+    </div>
+    <p id="notice" role="status" aria-live="polite">Loading…</p>
+
+    <section id="entry" class="card entry" hidden>
+      <h2>Sign in to use Loans</h2>
+      <p id="entry-note">Customers open the IBS dashboard and sign in with Supabase.</p>
+      <div class="actions">
+        <a class="button" href="/">Customer sign-in</a>
+        <button id="show-staff-login" class="secondary" type="button" aria-controls="staff-login">Staff sign-in</button>
+      </div>
+      <form id="staff-login" hidden>
+        <label>AccessHub username <input name="username" required maxlength="40" autocomplete="username"></label>
+        <label>AccessHub password <input name="password" required type="password" autocomplete="current-password"></label>
+        <label>Staff role
+          <select name="role">
+            <option value="LOAN_OFFICER">Loan officer</option>
+            <option value="BRANCH_MANAGER">Branch manager</option>
+          </select>
+        </label>
+        <button type="submit">Sign in</button>
+        <a href="https://accesshub-povv.onrender.com/" target="_blank" rel="noopener noreferrer">Request access in AccessHub</a>
+      </form>
+    </section>
+
+    <div id="customer" hidden>
+      <div class="two-columns">
+        <section class="card">
+          <h2>Calculate EMI and apply</h2>
+          <form id="application-form">
+            <label>Loan product <select name="productId" required></select></label>
+            <p id="product-limits" class="muted"></p>
+            <div class="fields">
+              <label>Amount (INR) <input name="amount" required type="number" min="0.01" step="0.01"></label>
+              <label>Term (months) <input name="months" required type="number" min="1" step="1"></label>
+            </div>
+            <label>Payout account <select name="account"></select></label>
+            <div class="actions">
+              <button class="secondary" type="submit">Calculate EMI</button>
+              <button id="submit-application" type="button" disabled>Submit application</button>
+            </div>
+          </form>
+          <dl id="quote-result" class="metrics" aria-live="polite"></dl>
+        </section>
+        <section class="card kyc-card">
+          <h2>Training KYC</h2>
+          <p id="kyc-status"></p>
+          <p id="kyc-help" class="muted"></p>
+          <form id="kyc-form" hidden>
+            <label>Fictional KYC reference
+              <input name="reference" required pattern="IBS-KYC-[A-Z0-9]{6,24}" placeholder="IBS-KYC-DEMO01" maxlength="32">
+            </label>
+            <button type="submit">Submit for verification</button>
+          </form>
+        </section>
+      </div>
+      <section class="card">
+        <h2>My applications</h2>
+        <div id="applications" class="data"></div>
+      </section>
+
+      <section class="card" id="loan-details" hidden>
+        <h2 id="loan-title">Loan details</h2>
+        <dl id="loan-balances" class="metrics"></dl>
+        <form id="payment-form" hidden>
+          <h3>Pay the next installment</h3>
+          <p id="payment-note" class="muted"></p>
+          <div class="fields">
+            <label>Pay from <select name="account" required></select></label>
+            <label>Amount (INR) <input name="amount" required type="number" min="0.01" step="0.01"></label>
+          </div>
+          <button type="submit">Post repayment</button>
+        </form>
+        <div class="section-title">
+          <h3>Repayment schedule</h3>
+          <button type="button" id="download-schedule" class="secondary">Download schedule CSV</button>
+        </div>
+        <div id="installments" class="data"></div>
+        <div class="section-title">
+          <h3>Repayment history</h3>
+          <button type="button" id="download-payments" class="secondary">Download payments CSV</button>
+        </div>
+        <div id="payments" class="data"></div>
+      </section>
+    </div>
+
+    <div id="staff" hidden>
+      <section class="card">
+        <h2 id="staff-heading">Loan operations</h2>
+        <dl id="staff-totals" class="metrics"></dl>
+      </section>
+      <section id="staff-kyc" class="card" hidden>
+        <h2>KYC verification queue</h2>
+        <div id="kyc-queue" class="data"></div>
+      </section>
+      <section class="card">
+        <div class="section-title">
+          <h2>Loan applications</h2>
+          <div class="actions">
+            <label class="inline-label">Status <select id="staff-filter">
+              <option value="">All</option>
+              <option value="SUBMITTED">Submitted</option>
+              <option value="UNDER_REVIEW">Under review</option>
+              <option value="APPROVED">Approved</option>
+              <option value="ACTIVE">Active</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="CANCELLED">Withdrawn</option>
+              <option value="CLOSED">Closed</option>
+            </select></label>
+            <button id="download-queue" type="button" class="secondary">Download CSV</button>
+          </div>
+        </div>
+        <div id="staff-applications" class="data"></div>
+        <form id="decision-form" hidden>
+          <h3 id="decision-title">Loan application decision</h3>
+          <label>Remarks <textarea name="remarks" maxlength="300" rows="3"></textarea></label>
+          <div class="actions">
+            <button type="submit" value="RECOMMENDED">Recommend</button>
+            <button type="submit" value="APPROVED">Approve</button>
+            <button type="submit" value="REJECTED" class="secondary">Reject</button>
+            <button id="cancel-decision" type="button" class="secondary">Cancel</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

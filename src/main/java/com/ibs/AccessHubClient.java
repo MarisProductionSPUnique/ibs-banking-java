@@ -36,9 +36,12 @@ public class AccessHubClient {
           catch(java.io.IOException | IllegalArgumentException ex) { org.slf4j.LoggerFactory.getLogger(AccessHubClient.class).warn("AccessHub request failed category={}",ex.getClass().getSimpleName()); throw unavailable(); }
     }
     public Identity login(String username,String password) {
+        return login(username, password, "CUSTOMER");
+    }
+    public Identity login(String username,String password,String role) {
         if(username==null || username.isBlank() || username.length()>40 || password==null || password.isEmpty() || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid credentials or access");
-        var result=call("/internal/auth/IBS",Map.of("login",username,"password",password,"role_code","CUSTOMER"));
+        var result=call("/internal/auth/IBS",Map.of("login",username,"password",password,"role_code",role));
         if(result==null || !result.path("authenticated").isBoolean() || !result.path("allowed").isBoolean()) throw unavailable();
         if(!result.path("authenticated").booleanValue() || !result.path("allowed").booleanValue()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid credentials or access");
         var id=result.path("user_id"); var name=result.path("username");
@@ -46,7 +49,10 @@ public class AccessHubClient {
         return new Identity(id.longValue(),name.textValue());
     }
     public boolean allowed(Identity identity) {
-        var result=call("/internal/access/IBS",Map.of("username",identity.username(),"user_id",identity.id(),"role_code","CUSTOMER"));
+        return allowed(identity, "CUSTOMER");
+    }
+    public boolean allowed(Identity identity,String role) {
+        var result=call("/internal/access/IBS",Map.of("username",identity.username(),"user_id",identity.id(),"role_code",role));
         if(result==null || !result.path("allowed").isBoolean()) throw unavailable();
         return result.path("allowed").booleanValue();
     }
