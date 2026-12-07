@@ -6,12 +6,11 @@ import shlex
 import shutil
 import subprocess
 
-from sql_prompt import run_sql
-
 ROOT = Path(__file__).resolve().parent
 APPS = {"ibs", "eimp"}
 TIERS = {"web", "app"}
 TOOLS = {name: shutil.which(name) for name in ("ls", "cat", "head", "tail", "grep", "wc")}
+WORKBENCH_URL = "https://support-access-hub.onrender.com/sql"
 
 
 def command_args(command, log):
@@ -76,14 +75,27 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_json(self, status, value):
+        self.send_body(status, "application/json; charset=utf-8", json.dumps(value).encode())
+
     def do_GET(self):
-        if self.path not in {"/", "/unix", "/sql"}:
+        if self.path == "/sql":
+            self.send_response(303)
+            self.send_header("Location", WORKBENCH_URL)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path not in {"/", "/unix"}:
             self.send_error(404)
             return
         self.send_body(200, "text/html; charset=utf-8", (ROOT / "index.html").read_bytes())
 
     def do_POST(self):
-        if self.path not in {"/run", "/sql"}:
+        if self.path == "/sql":
+            self.send_json(403, {"error": "Open SQL Workbench through SupportAccess Hub.", "url": WORKBENCH_URL})
+            return
+        if self.path != "/run":
             self.send_error(404)
             return
         try:
@@ -93,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(size))
             if not isinstance(payload, dict):
                 raise ValueError("Expected a command object.")
-            result = run_sql(payload) if self.path == "/sql" else run(payload)
+            result = run(payload)
             status = 200
         except (ValueError, TypeError) as error:
             result, status = {"error": str(error)}, 400
@@ -101,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             result, status = {"error": "Command timed out."}, 504
         except (OSError, RuntimeError):
             result, status = {"error": "The Linux command could not be started."}, 500
-        self.send_body(status, "application/json; charset=utf-8", json.dumps(result).encode())
+        self.send_json(status, result)
 
 
 if __name__ == "__main__":
