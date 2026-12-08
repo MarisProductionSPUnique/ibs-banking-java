@@ -11,6 +11,7 @@ APPS = {"ibs", "eimp"}
 TIERS = {"web", "app"}
 TOOLS = {name: shutil.which(name) for name in ("ls", "cat", "head", "tail", "grep", "wc")}
 WORKBENCH_URL = "https://support-access-hub.onrender.com/sql"
+TERMINAL_URL = "https://support-access-hub.onrender.com/unix"
 
 
 def command_args(command, log):
@@ -79,9 +80,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_body(status, "application/json; charset=utf-8", json.dumps(value).encode())
 
     def do_GET(self):
-        if self.path == "/sql":
+        path = self.path.split("?", 1)[0]
+        hosted_terminal = os.environ.get("PORT") and path in {"/", "/unix"}
+        if path == "/sql" or hosted_terminal:
+            location = WORKBENCH_URL if path == "/sql" else TERMINAL_URL
             self.send_response(303)
-            self.send_header("Location", WORKBENCH_URL)
+            self.send_header("Location", location)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -97,6 +101,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path != "/run":
             self.send_error(404)
+            return
+        if os.environ.get("PORT"):
+            self.send_json(403, {"error": "Open Unix Terminal through SupportAccess Hub.", "url": TERMINAL_URL})
             return
         try:
             size = int(self.headers.get("Content-Length", 0))
