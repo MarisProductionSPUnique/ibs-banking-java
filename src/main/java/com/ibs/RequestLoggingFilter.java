@@ -9,6 +9,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class RequestLoggingFilter extends OncePerRequestFilter {
  private static final Logger log=LoggerFactory.getLogger(RequestLoggingFilter.class);
+ @Override protected boolean shouldNotFilter(HttpServletRequest req) {
+     return "/api/support/terminal-logs".equals(req.getServletPath());
+ }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain) throws ServletException,IOException {
  String id=UUID.randomUUID().toString();
  long start=System.nanoTime();
