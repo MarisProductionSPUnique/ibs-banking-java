@@ -26,7 +26,7 @@ public class TerminalLogFeedController {
     private static final Path APPLICATION_LOG = Path.of("/tmp/ibs-logs/application.log");
     private static final int MAX_BYTES = 192 * 1024;
     private static final int MAX_LINES = 500;
-    private static final String REQUEST_ID = "[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}";
+    private static final String REQUEST_ID = "(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})";
     private static final Pattern ENTRY = Pattern.compile(
         "^([0-9TZ:+.\\-]{20,35}) (TRACE|DEBUG|INFO|WARN|ERROR) ([a-zA-Z0-9_.$]{1,150}) "
         + "requestId=(none|" + REQUEST_ID + ") - (.*)$"

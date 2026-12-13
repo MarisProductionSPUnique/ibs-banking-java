@@ -8,12 +8,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class RequestLoggingFilter extends OncePerRequestFilter {
+ private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile(
+     "(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})");
  private static final Logger log=LoggerFactory.getLogger(RequestLoggingFilter.class);
  @Override protected boolean shouldNotFilter(HttpServletRequest req) {
      return "/api/support/terminal-logs".equals(req.getServletPath());
  }
  @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain) throws ServletException,IOException {
- String id=UUID.randomUUID().toString();
+ String incoming=req.getHeader("X-Request-ID");
+ String id=incoming!=null && REQUEST_ID.matcher(incoming).matches()
+     ? incoming : UUID.randomUUID().toString();
  long start=System.nanoTime();
  res.setHeader("X-Request-ID",id);
  MDC.put("requestId",id);
