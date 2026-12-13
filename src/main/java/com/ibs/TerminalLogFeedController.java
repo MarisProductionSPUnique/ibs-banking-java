@@ -92,6 +92,7 @@ public class TerminalLogFeedController {
         String event = entry.group(1) + " " + entry.group(2) + " " + logger + " requestId=" + entry.group(4);
         // Publish only known message formats and event metadata from the application log.
         if ((logger.equals(RequestLoggingFilter.class.getName()) && REQUEST_EVENT.matcher(message).matches())
+                || (logger.equals(DiagnosticEvents.class.getName()) && DiagnosticEvents.SAFE.matcher(message).matches())
                 || (tomcat && TOMCAT_LIFECYCLE.matcher(message).matches())) {
             event += " - " + message;
         }
