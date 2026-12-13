@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,16 @@ def get(url, authorize=False):
     except HTTPError as error:
         with error:
             return error.code, error.read()
+
+
+def request_id(url, supplied=None):
+    headers = {"X-Request-ID": supplied} if supplied is not None else {}
+    try:
+        response = urlopen(Request(url, headers=headers), timeout=3)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.headers["X-Request-ID"]
 
 
 def wait_for(url, authorize=False):
@@ -97,7 +108,16 @@ def main():
                 wait_for(WEB + "/web-health")
                 assert get(APP + LOG_FEED)[0] == 401
                 assert get(WEB + LOG_FEED)[0] == 401
-                assert get(WEB + "/api/accounts")[0] == 401
+                status, rid = request_id(WEB + "/api/accounts", "a" * 32)
+                assert status == 401
+                assert re.fullmatch(r"[0-9a-f]{32}", rid) and rid != "a" * 32
+                wait_for_log(WEB, "access.log", "requestId=" + rid)
+                wait_for_log(APP, "application.log", "requestId=" + rid)
+                direct_id = "b" * 32
+                assert request_id(APP + "/api/health", direct_id) == (200, direct_id)
+                wait_for_log(APP, "application.log", "requestId=" + direct_id)
+                status, fallback = request_id(APP + "/api/health", "invalid id")
+                assert status == 200 and re.fullmatch(r"[0-9a-f-]{36}", fallback)
                 wait_for_log(WEB, "access.log", "method=GET path=/api/accounts status=401")
                 wait_for_log(APP, "application.log", "method=GET path=/api/accounts status=401")
                 wait_for_log(APP, "catalina.out", "org.apache.catalina.")
