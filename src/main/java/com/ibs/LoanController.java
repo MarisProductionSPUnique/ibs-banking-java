@@ -145,7 +145,7 @@ public class LoanController {
             for (int i = 0; i < parameters.length; i++) {
                 statement.setObject(i + 1, parameters[i]);
             }
-            try (var rows = statement.executeQuery()) {
+            try (var rows = DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)) {
                 if (rows.next()) {
                     return rows.getString(1);
                 }

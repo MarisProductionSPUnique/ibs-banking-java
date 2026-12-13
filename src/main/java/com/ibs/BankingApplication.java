@@ -105,7 +105,7 @@ public class BankingApplication {
 
      statement.setLong(1,hubId);
      statement.setQueryTimeout(5);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        while(rows.next()) accounts.add(Map.of("customerNumber",rows.getString("customer_number"),
          "customerName",rows.getString("customer_name"),"account",rows.getString("account_number"),
          "accountType",rows.getString("account_type"),"branch",rows.getString("branch_name"),
@@ -125,7 +125,7 @@ public class BankingApplication {
    String url=System.getenv("IBS_CUSTOMER_JDBC_URL"),user=System.getenv("IBS_CUSTOMER_JDBC_USER"),password=System.getenv("IBS_CUSTOMER_JDBC_PASSWORD");
    if(url==null||url.isBlank()||user==null||password==null||password.isBlank())
      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Supabase is not configured");
-   return java.sql.DriverManager.getConnection(url,user,password);
+   return DiagnosticEvents.jdbc("SUPABASE_CONNECT", () -> java.sql.DriverManager.getConnection(url,user,password));
  }
 
  public record BeneficiaryInput(String name,String account,String ifsc){}
@@ -141,7 +141,7 @@ public class BankingApplication {
      statement.setString(3,input.account());
      statement.setString(4,input.ifsc());
      statement.setQueryTimeout(5);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        if(!rows.next()) throw new java.sql.SQLException("Missing beneficiary result");
        return Map.of("id",rows.getLong(1),"status","PENDING");
      }
@@ -165,7 +165,7 @@ public class BankingApplication {
      statement.setLong(1,hubId);
      statement.setLong(2,id);
      statement.setQueryTimeout(5);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        if(!rows.next()) throw new java.sql.SQLException("Missing verification result");
        return Map.of("status",rows.getString(1));
      }
@@ -204,7 +204,7 @@ public class BankingApplication {
        var statement=connection.prepareStatement("select * from ibs_app.list_accesshub_beneficiaries(?)")){
      statement.setLong(1,hubId);
      statement.setQueryTimeout(5);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        while(rows.next()) beneficiaries.add(Map.of(
          "id",rows.getLong("beneficiary_id"),"name",rows.getString("name"),
          "account",rows.getString("account_reference"),"status",rows.getString("status")));
@@ -240,9 +240,9 @@ public class BankingApplication {
    props.setProperty("oracle.net.CONNECT_TIMEOUT","15000");props.setProperty("oracle.jdbc.ReadTimeout","30000");
    String sql="SELECT customer_number, full_name, account_number, type_name, branch_name, ifsc_code, currency_code, available_balance, account_status, opened_at FROM IBS_APP.V_IBS_CUSTOMER_ACCOUNT WHERE customer_id = ?";
    List<Map<String,Object>> rows=new ArrayList<>();
-   try(var conn=java.sql.DriverManager.getConnection(url,props);var stmt=conn.prepareStatement(sql)){
+   try(var conn=DiagnosticEvents.jdbc("ORACLE_CONNECT", () -> java.sql.DriverManager.getConnection(url,props));var stmt=conn.prepareStatement(sql)){
      stmt.setLong(1,customerId);stmt.setQueryTimeout(5);
-     try(var rs=stmt.executeQuery()){
+     try(var rs=DiagnosticEvents.jdbc("SQL_QUERY", stmt::executeQuery)){
        while(rs.next()) rows.add(Map.of("customerNumber",rs.getString(1),"customerName",rs.getString(2),"account",rs.getString(3),"accountType",rs.getString(4),"branch",rs.getString(5),"ifsc",rs.getString(6),"currency",rs.getString(7),"balance",rs.getBigDecimal(8),"status",rs.getString(9),"openedAt",rs.getTimestamp(10).toLocalDateTime().toString()));
      }
    }catch(java.sql.SQLException e){
@@ -260,7 +260,7 @@ public class BankingApplication {
      statement.setLong(1,hubId);
      statement.setString(2,account);
      statement.setQueryTimeout(5);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        while(rows.next()){
          Map<String,Object> transaction=new LinkedHashMap<>();
          transaction.put("reference",rows.getString("reference"));
@@ -294,7 +294,7 @@ public class BankingApplication {
      query.setObject(3,from);
      query.setObject(4,to);
      query.setQueryTimeout(10);
-     try(var rows=query.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", query::executeQuery)){
        if(rows.next())return rows.getString(1);
        throw new java.sql.SQLException("Missing statement");
      }
@@ -321,7 +321,7 @@ public class BankingApplication {
      statement.setBigDecimal(4,input.amount());
      statement.setString(5,input.requestKey());
      statement.setQueryTimeout(12);
-     try(var rows=statement.executeQuery()){
+     try(var rows=DiagnosticEvents.jdbc("SQL_QUERY", statement::executeQuery)){
        if(!rows.next())throw new java.sql.SQLException("Missing transfer result");
        return Map.of("reference",rows.getString("reference"),"status",rows.getString("status"));
      }

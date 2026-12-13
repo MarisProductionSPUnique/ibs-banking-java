@@ -115,7 +115,8 @@ def main():
                 wait_for_log(APP, "application.log", "requestId=" + rid)
                 direct_id = "b" * 32
                 assert request_id(APP + "/api/health", direct_id) == (200, direct_id)
-                wait_for_log(APP, "application.log", "requestId=" + direct_id)
+                wait_for_log(APP, "application.log", "requestId=" + direct_id + " - event=CONTROLLER_START operation=BankingApplication.health")
+                assert any("requestId=" + direct_id in line and "event=CONTROLLER_END" in line and "status=200" in line for line in read_feed(APP)["application.log"].splitlines())
                 status, fallback = request_id(APP + "/api/health", "invalid id")
                 assert status == 200 and re.fullmatch(r"[0-9a-f-]{36}", fallback)
                 wait_for_log(WEB, "access.log", "method=GET path=/api/accounts status=401")
