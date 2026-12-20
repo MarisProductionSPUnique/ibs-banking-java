@@ -19,7 +19,10 @@ public class SupportLogController {
  }
  private static final Stats overall=new Stats();
  @GetMapping("/api-metrics") public org.springframework.http.ResponseEntity<Map<String,Object>> apiMetrics(jakarta.servlet.http.HttpServletRequest req){
-  if(!SupportPortalController.authorized(req))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+  boolean pilot = IbsMonitorSso.hasPilotSession(req);
+  if (pilot ? !IbsMonitorSso.authorized(req) : !SupportPortalController.authorized(req)) {
+   throw new ResponseStatusException(pilot ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED);
+  }
   synchronized(SupportLogController.class){
    Map<String,Object> routes=new LinkedHashMap<>();
    metrics.forEach((k,v)->routes.put(k,v.snapshot()));
