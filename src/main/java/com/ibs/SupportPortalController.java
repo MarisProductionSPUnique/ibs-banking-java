@@ -14,7 +14,7 @@ public class SupportPortalController {
  if(secret==null||secret.isBlank()||key==null||!MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8),key.getBytes(StandardCharsets.UTF_8)))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
  var s=req.getSession(true);req.changeSessionId();s.setAttribute("supportUntil",System.currentTimeMillis()+1800000L);return Map.of("authenticated",true);
  }
- @PostMapping("/api/support/logout") public Map<String,Boolean> logout(HttpServletRequest req){var s=req.getSession(false);if(s!=null)s.removeAttribute("supportUntil");return Map.of("authenticated",false);}
+ @PostMapping("/api/support/logout") public Map<String,Boolean> logout(HttpServletRequest req){var s=req.getSession(false);if(s!=null)s.removeAttribute("supportUntil");IbsMonitorSso.removeSession(req);return Map.of("authenticated",false);}
  @GetMapping(value="/support-dashboard",produces="text/html") public ResponseEntity<String> dashboard(HttpServletRequest req){
  if(!authorized(req))return ResponseEntity.status(302).header("Location","/support-login.html").build();
  return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body("""
